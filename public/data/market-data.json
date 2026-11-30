@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-11-28T06:40:06.490699+00:00",
+  "updatedAt": "2026-11-30T04:00:36.446178+00:00",
   "source": "GitHub Actions Automated 5Y Rolling Market Data + Video Baseline",
-  "usdIdrRate": 18295,
+  "usdIdrRate": 18375,
   "assets": {
     "RDPU": {
       "price": 1850,
@@ -16,13 +16,13 @@
       "volatility5y": 4.1
     },
     "BBCA": {
-      "price": 6000.0,
+      "price": 5965.0,
       "cagr5y": -0.95,
       "maxDrawdown5y": 49.34,
       "volatility5y": 22.5,
       "dataYears": 5.0,
-      "high5y": 9830.14,
-      "high52w": 7895.95,
+      "high5y": 9772.8,
+      "high52w": 7849.89,
       "drawdownFrom5yHigh": 38.96,
       "drawdown52w": 24.01
     },
@@ -60,26 +60,26 @@
       "drawdown52w": 13.35
     },
     "BTC": {
-      "price": 59773.49,
-      "cagr5y": 0.86,
-      "maxDrawdown5y": 71.54,
-      "volatility5y": 49.42,
+      "price": 60397.0,
+      "cagr5y": 4.08,
+      "maxDrawdown5y": 67.94,
+      "volatility5y": 49.03,
       "dataYears": 5.0,
       "high5y": 123513.48,
       "high52w": 93634.43,
-      "drawdownFrom5yHigh": 51.61,
-      "drawdown52w": 36.16
+      "drawdownFrom5yHigh": 51.1,
+      "drawdown52w": 35.5
     },
     "ETH": {
-      "price": 1658.72,
-      "cagr5y": -17.21,
-      "maxDrawdown5y": 75.0,
+      "price": 1674.4,
+      "cagr5y": -16.68,
+      "maxDrawdown5y": 74.42,
       "volatility5y": 66.68,
       "dataYears": 5.0,
       "high5y": 4779.65,
       "high52w": 3281.16,
-      "drawdownFrom5yHigh": 65.3,
-      "drawdown52w": 49.45
+      "drawdownFrom5yHigh": 64.97,
+      "drawdown52w": 48.97
     },
     "BMRI": {
       "price": 4020.0,
@@ -236,15 +236,15 @@
       "drawdown52w": 35.67
     },
     "SOL": {
-      "price": 71.43,
-      "cagr5y": -18.54,
-      "maxDrawdown5y": 95.03,
+      "price": 71.98,
+      "cagr5y": -18.04,
+      "maxDrawdown5y": 94.96,
       "volatility5y": 98.58,
       "dataYears": 5.0,
       "high5y": 252.92,
       "high52w": 139.49,
-      "drawdownFrom5yHigh": 71.76,
-      "drawdown52w": 48.79
+      "drawdownFrom5yHigh": 71.54,
+      "drawdown52w": 48.4
     },
     "PANI": {
       "price": 3430.0,
