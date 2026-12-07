@@ -170,6 +170,7 @@ interface PersistedAppState {
   filterDustTrades?: boolean;
   rebalancerCurrency?: CurrencyCode;
   showAvgBuyPrice?: boolean;
+  showFloatingPnl?: boolean;
   tacticalConfig?: ValuationSentimentConfig;
   holdings?: Record<string, HoldingEntry>;
   slotMap?: Record<string, string>;
@@ -196,6 +197,12 @@ function sanitizePersistedAppState(data: unknown): PersistedAppState | null {
           currentValueIdr: Number.isFinite(h.currentValueIdr) ? h.currentValueIdr : 0,
           currentPrice: Number.isFinite(h.currentPrice) ? h.currentPrice : 0,
           shockPercent: Number.isFinite(h.shockPercent) ? h.shockPercent : 0,
+          costBasisIdr:
+            typeof h.costBasisIdr === 'number' &&
+            Number.isFinite(h.costBasisIdr) &&
+            h.costBasisIdr >= 0
+              ? Math.round(h.costBasisIdr)
+              : undefined,
           inputCurrency:
             h.inputCurrency === 'IDR' || h.inputCurrency === 'USD'
               ? h.inputCurrency
@@ -593,6 +600,11 @@ function AuthenticatedQuantPorto({
   const [showAvgBuyPrice, setShowAvgBuyPrice] = useState<boolean>(() =>
     Boolean(initialSaved?.showAvgBuyPrice ?? false)
   );
+  const [showFloatingPnl, setShowFloatingPnl] = useState<boolean>(() =>
+    initialSaved?.showFloatingPnl !== undefined
+      ? Boolean(initialSaved.showFloatingPnl)
+      : true
+  );
   const [tacticalConfig, setTacticalConfig] = useState<ValuationSentimentConfig>(
     () => initialSaved?.tacticalConfig ?? {
       enabled: false,
@@ -750,6 +762,7 @@ function AuthenticatedQuantPorto({
       setFilterDustTrades(true);
       setRebalancerCurrency('IDR');
       setShowAvgBuyPrice(false);
+      setShowFloatingPnl(true);
       setTacticalConfig({
         enabled: false,
         aggressiveness: 0.2,
@@ -1040,6 +1053,7 @@ function AuthenticatedQuantPorto({
           filterDustTrades,
           rebalancerCurrency,
           showAvgBuyPrice,
+          showFloatingPnl,
           allAssets,
           pinnedPresetIds,
           lockedAssetIds,
@@ -1086,6 +1100,7 @@ function AuthenticatedQuantPorto({
     filterDustTrades,
     rebalancerCurrency,
     showAvgBuyPrice,
+    showFloatingPnl,
     allAssets,
     pinnedPresetIds,
     lockedAssetIds,
@@ -1740,6 +1755,7 @@ function AuthenticatedQuantPorto({
             ? valIdr
             : Number((valIdr / Math.max(1, unitPriceIdr)).toFixed(a.category === 'crypto' ? 8 : 4)),
           currentPrice: isNominal ? 1 : (prevA?.currentPrice ?? a.defaultPrice),
+          costBasisIdr: undefined,
           shockPercent: prevA?.shockPercent ?? 0,
           isNominalOnly: isNominal,
           subSplits: prevA?.subSplits,
@@ -1759,12 +1775,13 @@ function AuthenticatedQuantPorto({
 
   // Handler: Update individual holding in Rebalancer
   const handleUpdateHolding = (assetId: string, patch: Partial<HoldingEntry>) => {
-    // If user manually edits currentValueIdr, units, currentPrice, or isNominalOnly, lock manual holdings so Menu 1 changes don't overwrite them
+    // If user manually edits currentValueIdr, units, currentPrice, costBasisIdr, or isNominalOnly, lock manual holdings so Menu 1 changes don't overwrite them
     if (
       patch.currentValueIdr !== undefined ||
       patch.units !== undefined ||
       patch.currentPrice !== undefined ||
-      patch.isNominalOnly !== undefined
+      patch.isNominalOnly !== undefined ||
+      'costBasisIdr' in patch
     ) {
       setIsHoldingsSyncedWithMenu1(false);
     }
@@ -1906,6 +1923,7 @@ function AuthenticatedQuantPorto({
             ? valIdr
             : Number((valIdr / Math.max(1, unitPriceIdr)).toFixed(precision)),
           currentPrice: isNominal ? 1 : (prevA?.currentPrice ?? a.defaultPrice),
+          costBasisIdr: undefined,
           shockPercent: 0,
           isNominalOnly: isNominal,
           notes: prevA?.notes,
@@ -1935,6 +1953,7 @@ function AuthenticatedQuantPorto({
           currentValueIdr: 0,
           units: 0,
           currentPrice: isNominal ? 1 : (prevA?.currentPrice ?? a.defaultPrice),
+          costBasisIdr: undefined,
           shockPercent: 0,
           isNominalOnly: isNominal,
           notes: prevA?.notes,
@@ -1967,6 +1986,7 @@ function AuthenticatedQuantPorto({
           currentValueIdr: 0,
           units: 0,
           currentPrice: isNominal ? 1 : (prevA?.currentPrice ?? a.defaultPrice),
+          costBasisIdr: undefined,
           shockPercent: 0,
           isNominalOnly: isNominal,
           notes: prevA?.notes,
@@ -2013,6 +2033,7 @@ function AuthenticatedQuantPorto({
             ? valIdr
             : Number((valIdr / Math.max(1, unitPriceIdr)).toFixed(a.category === 'crypto' ? 8 : 4)),
           currentPrice: isNominal ? 1 : (prevA?.currentPrice ?? a.defaultPrice),
+          costBasisIdr: undefined,
           shockPercent: prevA?.shockPercent ?? 0,
           isNominalOnly: isNominal,
           subSplits: prevA?.subSplits,
@@ -2054,6 +2075,7 @@ function AuthenticatedQuantPorto({
             ? valIdr
             : Number((valIdr / Math.max(1, unitPriceIdr)).toFixed(a.category === 'crypto' ? 8 : 4)),
           currentPrice: isNominal ? 1 : (prevA?.currentPrice ?? a.defaultPrice),
+          costBasisIdr: undefined,
           shockPercent: 0,
           isNominalOnly: isNominal,
           subSplits: prevA?.subSplits,
@@ -2322,6 +2344,7 @@ function AuthenticatedQuantPorto({
           filterDustTrades,
           rebalancerCurrency,
           showAvgBuyPrice,
+          showFloatingPnl,
           isFixedBudgetMode,
           fixedTotalBudgetIdr,
           tacticalConfig,
@@ -2577,6 +2600,8 @@ function AuthenticatedQuantPorto({
         setRebalancerCurrency(d2.rebalancerCurrency);
       if (d2.showAvgBuyPrice !== undefined)
         setShowAvgBuyPrice(Boolean(d2.showAvgBuyPrice));
+      if (d2.showFloatingPnl !== undefined)
+        setShowFloatingPnl(Boolean(d2.showFloatingPnl));
       if (d2.isFixedBudgetMode !== undefined)
         setIsFixedBudgetMode(Boolean(d2.isFixedBudgetMode));
       if (typeof d2.fixedTotalBudgetIdr === 'number')
@@ -2760,6 +2785,10 @@ function AuthenticatedQuantPorto({
             d2.showAvgBuyPrice !== undefined
               ? Boolean(d2.showAvgBuyPrice)
               : showAvgBuyPrice,
+          showFloatingPnl:
+            d2.showFloatingPnl !== undefined
+              ? Boolean(d2.showFloatingPnl)
+              : showFloatingPnl,
           tacticalConfig: d2.tacticalConfig ?? tacticalConfig,
           inputMode: d2.inputMode ?? inputMode,
           rebalanceMode: d2.rebalanceMode ?? rebalanceMode,
@@ -3133,6 +3162,8 @@ function AuthenticatedQuantPorto({
               setRebalancerCurrency={setRebalancerCurrency}
               showAvgBuyPrice={showAvgBuyPrice}
               setShowAvgBuyPrice={setShowAvgBuyPrice}
+              showFloatingPnl={showFloatingPnl}
+              setShowFloatingPnl={setShowFloatingPnl}
               rebalanceResult={rebalanceResult}
               onApplyPeerDiversification={handleApplyPeerDiversification}
               rebalanceHistory={rebalanceHistory}

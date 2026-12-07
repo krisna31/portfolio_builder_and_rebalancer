@@ -151,6 +151,8 @@ export interface HoldingEntry {
   notes?: string;
   /** Optional average purchase price in native currency for tracking unrealized P&L (Feature 5) */
   avgBuyPrice?: number;
+  /** Optional total cost basis (invested principal / modal) in IDR for tracking Floating P&L across all assets */
+  costBasisIdr?: number;
   /** Optional per-asset nominal input currency override ('IDR' | 'USD'); defaults to global rebalancer currency */
   inputCurrency?: CurrencyCode;
 }
@@ -198,9 +200,13 @@ export interface RebalanceItemResult {
   tacticalSignal?: TacticalSignalInfo;
   /** Optional average purchase price in native currency (Feature 5) */
   avgBuyPrice?: number;
-  /** Unrealized profit/loss % relative to avgBuyPrice (Feature 5) */
+  /** Resolved cost basis (modal) in IDR when Floating P&L or Avg Price is tracked */
+  costBasisIdr?: number;
+  /** Source used to derive unrealized P&L */
+  pnlSource?: 'cost-basis' | 'avg-price';
+  /** Unrealized profit/loss % relative to avgBuyPrice or costBasisIdr */
   unrealizedGainPercent?: number;
-  /** Unrealized profit/loss nominal in IDR (Feature 5) */
+  /** Unrealized profit/loss nominal in IDR */
   unrealizedGainIdr?: number;
 }
 
@@ -303,6 +309,16 @@ export interface RebalanceHistoryEntry {
   cashInjectionBeforeIdr?: number;
   /** Unspent cash remainder preserved in Sisa Kas Belanja (if table input was less than planned DCA) */
   unspentCashRemainderIdr?: number;
+  /** Total invested cost basis (modal) in IDR after commit */
+  totalCostBasisAfterIdr?: number;
+  /** Total floating profit/loss in IDR after commit */
+  totalFloatingPnlAfterIdr?: number;
+  /** Portfolio floating profit/loss percentage relative to cost basis after commit */
+  floatingPnlPercentAfter?: number;
+  /** Number of active holdings with explicitly tracked P&L at commit time */
+  trackedPnlAssetCount?: number;
+  /** Exact ISO timestamp of commit */
+  recordedAtIso?: string;
 }
 
 export interface CrashLadderStep {
@@ -361,6 +377,7 @@ export interface QuantPortoBackupPayload {
       tacticalConfig?: ValuationSentimentConfig;
       rebalancerCurrency?: CurrencyCode;
       showAvgBuyPrice?: boolean;
+      showFloatingPnl?: boolean;
     };
     menu3_simulator: {
       initialCapitalIdr?: number;

@@ -10,6 +10,10 @@ import {
 } from './types';
 import { calculateTacticalWeights } from './tacticalValuationEngine';
 import { formatIdr } from '../formatters';
+import {
+  computePortfolioWealthSummary,
+  resolveHoldingCostBasisAndPnl,
+} from './wealthTracker';
 
 /**
  * Calculates exact portfolio rebalancing instructions (Buy / Sell / Hold), supporting:
@@ -201,12 +205,18 @@ export function calculateRebalancePlan(params: {
       const tgtW = rawWeightSum > 0 ? ((effectiveTargetWeights[item.asset.id] ?? 0) / rawWeightSum) * 100 : 0;
       const drift = curW - tgtW;
       const surplus = surpluses[item.asset.id] ?? 0;
-      // Feature 5: If user specified avgBuyPrice (and Avg Price tracking is active), protect underwater positions from profit-trimming
-      const isProfitable =
-        ignoreAvgBuyPrice ||
-        !item.holding.avgBuyPrice ||
-        item.holding.avgBuyPrice <= 0 ||
-        ((item.holding.currentPrice || item.asset.defaultPrice) >= item.holding.avgBuyPrice);
+      // Feature 5 & Wealth Tracker: Protect underwater positions from profit-trimming
+      // Priority: explicit costBasisIdr first, then avgBuyPrice when enabled
+      const hasExplicitCostBasis =
+        item.holding.costBasisIdr !== undefined &&
+        Number.isFinite(item.holding.costBasisIdr) &&
+        item.holding.costBasisIdr >= 0;
+      const isProfitable = hasExplicitCostBasis
+        ? item.initialValIdr >= item.holding.costBasisIdr!
+        : ignoreAvgBuyPrice ||
+          !item.holding.avgBuyPrice ||
+          item.holding.avgBuyPrice <= 0 ||
+          ((item.holding.currentPrice || item.asset.defaultPrice) >= item.holding.avgBuyPrice);
       return drift >= minDriftCutoff && surplus >= 25_000 && isProfitable;
     });
 
@@ -460,20 +470,28 @@ export function calculateRebalancePlan(params: {
       totalEstimatedFeeIdr += estimatedFeeIdr;
     }
 
-    // Feature 5: Unrealized P&L calculation if avgBuyPrice is provided and Avg Price tracking is active
-    let unrealizedGainPercent: number | undefined;
-    let unrealizedGainIdr: number | undefined;
+    // Feature 5 & Wealth Tracker: Resolve cost basis and unrealized Floating P&L
+    const pnlRes = resolveHoldingCostBasisAndPnl({
+      asset: item.asset,
+      holding: item.holding,
+      inputMode,
+      usdIdrRate,
+      ignoreAvgBuyPrice,
+    });
     const avgBuyPrice = item.holding.avgBuyPrice;
-    if (!ignoreAvgBuyPrice && avgBuyPrice && avgBuyPrice > 0) {
-      const spotNative = item.holding.currentPrice > 0 ? item.holding.currentPrice : item.asset.defaultPrice;
-      unrealizedGainPercent = Number((((spotNative - avgBuyPrice) / avgBuyPrice) * 100).toFixed(2));
-      const unitsHeld =
-        inputMode === 'nominal'
-          ? item.initialValIdr / Math.max(1e-6, item.initialUnitPriceIdr)
-          : (item.holding.units ?? 0);
-      const fxRate = item.asset.currency === 'USD' ? usdIdrRate : 1;
-      unrealizedGainIdr = Math.round((spotNative - avgBuyPrice) * unitsHeld * fxRate);
-    }
+    const unrealizedGainPercent = pnlRes.hasExplicitPnl
+      ? pnlRes.floatingPnlPercent
+      : undefined;
+    const unrealizedGainIdr = pnlRes.hasExplicitPnl
+      ? pnlRes.floatingPnlIdr
+      : undefined;
+    const resolvedCostBasisIdr = pnlRes.hasExplicitPnl
+      ? pnlRes.costBasisIdr
+      : undefined;
+    const pnlSource =
+      pnlRes.source === 'cost-basis' || pnlRes.source === 'avg-price'
+        ? pnlRes.source
+        : undefined;
 
     return {
       assetId: item.asset.id,
@@ -499,6 +517,8 @@ export function calculateRebalancePlan(params: {
       action,
       tacticalSignal: tacticalSignals[item.asset.id],
       avgBuyPrice,
+      costBasisIdr: resolvedCostBasisIdr,
+      pnlSource,
       unrealizedGainPercent,
       unrealizedGainIdr,
     };
@@ -1025,6 +1045,11 @@ export function buildRebalanceCommitResult(
   const tradesSummary: string[] = [];
   const nextHoldings: Record<string, HoldingEntry> = JSON.parse(JSON.stringify(holdings));
 
+  const hasAnyTrackedCostBasis = allAssets.some((a) => {
+    const cb = holdings[a.id]?.costBasisIdr;
+    return cb !== undefined && Number.isFinite(cb) && cb >= 0;
+  });
+
   if (isDirectTableInput) {
     if (rebalanceHistory.length > 0 && rebalanceHistory[0].holdingsAfter) {
       holdingsBefore = JSON.parse(JSON.stringify(rebalanceHistory[0].holdingsAfter));
@@ -1183,6 +1208,33 @@ export function buildRebalanceCommitResult(
             category: asset.category,
           });
 
+      const prevCost = prevHold?.costBasisIdr;
+      const hasPrevCost =
+        prevCost !== undefined && Number.isFinite(prevCost) && prevCost >= 0;
+      let nextCostBasisIdr: number | undefined;
+      if (executedValIdr <= 0) {
+        nextCostBasisIdr = undefined;
+      } else if (hasPrevCost) {
+        if (item.action === 'BUY' && item.tradeAmountIdr > 0) {
+          nextCostBasisIdr = Math.round(prevCost + item.tradeAmountIdr);
+        } else if (item.action === 'SELL' && item.tradeAmountIdr < 0) {
+          const sellRatio =
+            postShockVal > 0
+              ? Math.min(1, Math.abs(item.tradeAmountIdr) / postShockVal)
+              : 1;
+          nextCostBasisIdr = Math.max(0, Math.round(prevCost * (1 - sellRatio)));
+        } else {
+          nextCostBasisIdr = Math.round(prevCost);
+        }
+      } else if (
+        hasAnyTrackedCostBasis &&
+        postShockVal <= 0 &&
+        item.action === 'BUY' &&
+        executedValIdr > 0
+      ) {
+        nextCostBasisIdr = executedValIdr;
+      }
+
       nextHoldings[item.assetId] = {
         ...prevHold,
         assetId: item.assetId,
@@ -1192,6 +1244,7 @@ export function buildRebalanceCommitResult(
           ? 1
           : Number(postShockUnitPriceNative.toFixed(asset.category === 'crypto' ? 8 : 4)),
         avgBuyPrice: newAvgBuyPrice,
+        costBasisIdr: nextCostBasisIdr,
         shockPercent: 0,
         isNominalOnly: isNominal,
         subSplits: prevHold?.subSplits,
@@ -1229,6 +1282,22 @@ export function buildRebalanceCommitResult(
     }
   }
 
+  const wealthAfter = computePortfolioWealthSummary({
+    assets: allAssets,
+    holdings: nextHoldings,
+    targetWeights: weightsAfter,
+    inputMode,
+    usdIdrRate,
+    ignoreAvgBuyPrice: preserveAvgBuyPrice,
+    leftoverCashIdr: isDirectTableInput ? 0 : leftoverCash,
+  });
+  const totalCostBasisAfterIdr = wealthAfter.totalCostBasisIdr;
+  const totalFloatingPnlAfterIdr = trueTotalValueAfterIdr - totalCostBasisAfterIdr;
+  const floatingPnlPercentAfter =
+    totalCostBasisAfterIdr > 0
+      ? Number(((totalFloatingPnlAfterIdr / totalCostBasisAfterIdr) * 100).toFixed(2))
+      : 0;
+
   const commitDate = now ?? new Date();
   const newEntry: RebalanceHistoryEntry = {
     id: `reb-${commitDate.getTime()}`,
@@ -1249,6 +1318,11 @@ export function buildRebalanceCommitResult(
     holdingsAfter: JSON.parse(JSON.stringify(nextHoldings)),
     cashInjectionBeforeIdr: cashInjectionBefore,
     unspentCashRemainderIdr,
+    totalCostBasisAfterIdr,
+    totalFloatingPnlAfterIdr,
+    floatingPnlPercentAfter,
+    trackedPnlAssetCount: wealthAfter.trackedAssetCount,
+    recordedAtIso: commitDate.toISOString(),
   };
 
   return {

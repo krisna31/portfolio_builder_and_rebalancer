@@ -628,6 +628,7 @@ export function parseBackupPayload(text: string): ParsedBackupResult {
                 cashInjectionIdr: d2.cashInjectionIdr,
                 rebalancerCurrency: d2.rebalancerCurrency,
                 showAvgBuyPrice: d2.showAvgBuyPrice,
+                showFloatingPnl: d2.showFloatingPnl,
               },
               menu3_simulator: {
                 initialCapitalIdr: d3.initialCapitalIdr,

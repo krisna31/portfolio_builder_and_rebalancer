@@ -35,6 +35,12 @@ const RebalanceExecutionGuideModal = React.lazy(() =>
   }))
 );
 import { SmartDcaAdvisorPanel } from './SmartDcaAdvisorPanel';
+import { FloatingPnlInput } from './FloatingPnlInput';
+import { WealthTrackerPanel } from './WealthTrackerPanel';
+import {
+  computePortfolioWealthSummary,
+  resolveHistoryEntryWealthMetrics,
+} from '../../lib/quant/wealthTracker';
 import { THEME_CHART_VARIABLES } from '../../lib/quant/themeChartColors';
 import { SmartDcaAllocationMode } from '../../lib/quant/smartDcaEngine';
 import { ParsedHoldingItem } from '../../lib/quant/textDataParser';
@@ -76,6 +82,7 @@ import {
   Eye,
   EyeOff,
   ArrowLeftRight,
+  LineChart as LineChartIcon,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -120,6 +127,8 @@ interface PortfolioRebalancerViewProps {
   setRebalancerCurrency?: (currency: CurrencyCode) => void;
   showAvgBuyPrice?: boolean;
   setShowAvgBuyPrice?: (show: boolean) => void;
+  showFloatingPnl?: boolean;
+  setShowFloatingPnl?: (show: boolean) => void;
   rebalanceResult: RebalanceSummaryResult;
   onApplyPeerDiversification: () => void;
   rebalanceHistory: RebalanceHistoryEntry[];
@@ -190,6 +199,8 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
   setRebalancerCurrency,
   showAvgBuyPrice,
   setShowAvgBuyPrice,
+  showFloatingPnl,
+  setShowFloatingPnl,
   rebalanceResult: baseRebalanceResult,
   onApplyPeerDiversification,
   rebalanceHistory,
@@ -248,10 +259,18 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
     setShowAvgBuyPrice?.(next);
   };
 
+  const [localShowFloatingPnl, setLocalShowFloatingPnl] = useState<boolean>(true);
+  const effectiveShowFloatingPnl = showFloatingPnl ?? localShowFloatingPnl;
+  const handleToggleShowFloatingPnl = () => {
+    const next = !effectiveShowFloatingPnl;
+    setLocalShowFloatingPnl(next);
+    setShowFloatingPnl?.(next);
+  };
+
   const [isFxPopoverOpen, setIsFxPopoverOpen] = useState(false);
   const fxPopoverRef = React.useRef<HTMLDivElement>(null);
 
-  const [rebalancerSubMode, setRebalancerSubMode] = useState<'rebalance' | 'smart-dca'>('rebalance');
+  const [rebalancerSubMode, setRebalancerSubMode] = useState<'rebalance' | 'smart-dca' | 'wealth'>('rebalance');
   const [showShockSliders, setShowShockSliders] = useState(false);
   const [showPriceSimControls, setShowPriceSimControls] = useState(false);
   const [isHoldingsTextModalOpen, setIsHoldingsTextModalOpen] = useState(false);
@@ -777,20 +796,29 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
       'Nilai Sebelum (IDR)',
       'Top-Up Kas (IDR)',
       'Nilai Sesudah (IDR)',
+      'Total Modal (IDR)',
+      'Floating P&L (IDR)',
+      'Floating P&L (%)',
       'Total Beli (IDR)',
       'Total Jual (IDR)',
       'Rincian Transaksi',
     ];
-    const rows = rebalanceHistory.map((h) => [
-      `"${h.timestamp}"`,
-      `"${(h.note || '').replace(/"/g, '""')}"`,
-      h.totalValueBeforeIdr,
-      h.cashInjectedIdr,
-      h.totalValueAfterIdr,
-      h.totalBuyIdr,
-      h.totalSellIdr,
-      `"${(h.tradesSummary || []).join('; ').replace(/"/g, '""')}"`,
-    ]);
+    const rows = rebalanceHistory.map((h) => {
+      const metrics = resolveHistoryEntryWealthMetrics(h, allAssets, usdIdrRate);
+      return [
+        `"${h.timestamp}"`,
+        `"${(h.note || '').replace(/"/g, '""')}"`,
+        h.totalValueBeforeIdr,
+        h.cashInjectedIdr,
+        h.totalValueAfterIdr,
+        metrics.hasRecordedPnl ? metrics.costBasisIdr : '',
+        metrics.hasRecordedPnl ? metrics.floatingPnlIdr : '',
+        metrics.hasRecordedPnl ? metrics.floatingPnlPercent : '',
+        h.totalBuyIdr,
+        h.totalSellIdr,
+        `"${(h.tradesSummary || []).join('; ').replace(/"/g, '""')}"`,
+      ];
+    });
     const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
     downloadCsvBlob(
       `quantporto-audit-journal-${new Date().toISOString().slice(0, 10)}.csv`,
@@ -983,6 +1011,19 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
     showShockCommitConfirmModal,
   ]);
 
+  const wealthSummary = useMemo(
+    () =>
+      computePortfolioWealthSummary({
+        assets: allAssets,
+        holdings,
+        targetWeights,
+        inputMode,
+        usdIdrRate,
+        ignoreAvgBuyPrice: !effectiveShowAvgBuyPrice,
+      }),
+    [allAssets, holdings, targetWeights, inputMode, usdIdrRate, effectiveShowAvgBuyPrice]
+  );
+
   const historyChartData = [...rebalanceHistory]
     .reverse()
     .map((entry, idx) => ({
@@ -996,7 +1037,7 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
     <div className="space-y-6">
       {/* SUB-MODE SWITCHER TABS + CURRENCY (IDR/USD) & QUICK FX BAR */}
       <div className="flex items-center justify-between flex-wrap gap-2 border-b ui-border pb-3">
-        <div className="ui-subtle inline-flex rounded-xl p-1 border ui-border shadow-xs">
+        <div className="ui-subtle inline-flex flex-wrap rounded-xl p-1 border ui-border shadow-xs">
           <button
             type="button"
             onClick={() => setRebalancerSubMode('rebalance')}
@@ -1024,6 +1065,32 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
             <span className="rounded bg-amber-400/20 text-amber-700 dark:text-amber-300 text-[10px] px-1.5 py-0.5 font-mono font-semibold">
               2-Pillar
             </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setRebalancerSubMode('wealth')}
+            className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+              rebalancerSubMode === 'wealth'
+                ? 'bg-emerald-600 text-white shadow-xs'
+                : 'ui-text-secondary hover:ui-text-main'
+            }`}
+          >
+            <LineChartIcon className="h-3.5 w-3.5" />
+            <span>Wealth &amp; P&amp;L</span>
+            {wealthSummary.hasAnyExplicitPnl && (
+              <span
+                className={`rounded px-1.5 py-0.5 text-[10px] font-mono font-bold tabular-nums ${
+                  rebalancerSubMode === 'wealth'
+                    ? 'bg-black/20 text-white'
+                    : wealthSummary.totalFloatingPnlIdr >= 0
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                }`}
+              >
+                {wealthSummary.totalFloatingPnlPercent > 0 ? '+' : ''}
+                {wealthSummary.totalFloatingPnlPercent.toFixed(1)}%
+              </span>
+            )}
           </button>
         </div>
 
@@ -1177,6 +1244,25 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
           onCommitRebalanceToHoldings={onCommitRebalanceToHoldings}
           onSwitchToStandardRebalancer={() => setRebalancerSubMode('rebalance')}
           isGuestMode={isGuestMode}
+        />
+      ) : rebalancerSubMode === 'wealth' ? (
+        <WealthTrackerPanel
+          allAssets={allAssets}
+          holdings={holdings}
+          rebalanceHistory={rebalanceHistory}
+          inputMode={inputMode}
+          usdIdrRate={usdIdrRate}
+          activeCurrency={activeCurrency}
+          ignoreAvgBuyPrice={!effectiveShowAvgBuyPrice}
+          wealthSummary={wealthSummary}
+          onSwitchToRebalancer={() => setRebalancerSubMode('rebalance')}
+          onExportHistoryCsv={exportCsvHistory}
+          onDeleteHistoryEntry={onDeleteRebalanceHistoryEntry}
+          onRequestUndoHistoryEntry={
+            onUndoRebalanceHistoryEntry
+              ? (entry) => setUndoTargetEntry(entry)
+              : undefined
+          }
         />
       ) : (
         <>
@@ -1991,6 +2077,57 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
               </span>
             )}
           </div>
+          {wealthSummary.hasAnyExplicitPnl ? (
+            <div className="mt-2 pt-2 border-t ui-border flex flex-wrap items-center justify-between gap-1 text-[11px]">
+              <span className="ui-text-muted font-mono tabular-nums">
+                Modal:{' '}
+                <strong className="ui-text-secondary">
+                  {formatRebalancerMoney(
+                    wealthSummary.totalCostBasisIdr,
+                    activeCurrency,
+                    usdIdrRate,
+                    true
+                  )}
+                </strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => setRebalancerSubMode('wealth')}
+                className={`font-mono font-bold tabular-nums hover:underline flex items-center gap-0.5 ${
+                  wealthSummary.totalFloatingPnlIdr > 0
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : wealthSummary.totalFloatingPnlIdr < 0
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : 'ui-text-main'
+                }`}
+                title="Buka tab Grafik Wealth & P&L"
+              >
+                <span>
+                  P&amp;L: {wealthSummary.totalFloatingPnlIdr > 0 ? '+' : ''}
+                  {formatRebalancerMoney(
+                    wealthSummary.totalFloatingPnlIdr,
+                    activeCurrency,
+                    usdIdrRate,
+                    true
+                  )}{' '}
+                  ({wealthSummary.totalFloatingPnlPercent > 0 ? '+' : ''}
+                  {wealthSummary.totalFloatingPnlPercent.toFixed(1)}%)
+                </span>
+                <ArrowUpRight className="h-3 w-3 shrink-0" />
+              </button>
+            </div>
+          ) : rebalanceResult.initialTotalIdr > 0 ? (
+            <div className="mt-2 pt-2 border-t ui-border">
+              <button
+                type="button"
+                onClick={() => setRebalancerSubMode('wealth')}
+                className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
+              >
+                <LineChartIcon className="h-3 w-3" />
+                <span>Catat P&amp;L / Lihat Wealth Graph &rarr;</span>
+              </button>
+            </div>
+          ) : null}
         </div>
 
         <div
@@ -2574,6 +2711,30 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                 </button>
               </div>
 
+              {/* Toggle Floating P&L (Catatan Profit/Loss Per Aset) */}
+              <button
+                type="button"
+                aria-pressed={effectiveShowFloatingPnl}
+                onClick={handleToggleShowFloatingPnl}
+                className={`flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition ${
+                  effectiveShowFloatingPnl
+                    ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold'
+                    : 'ui-subtle ui-text-secondary hover:ui-text-main'
+                }`}
+                title={
+                  effectiveShowFloatingPnl
+                    ? 'Sembunyikan input Floating P&L per aset (data modal tetap tersimpan aman)'
+                    : 'Tampilkan input Floating P&L (+/-) untuk mencatat profit/loss semua aset termasuk RDPT/RDPU'
+                }
+              >
+                {effectiveShowFloatingPnl ? (
+                  <Eye className="h-3 w-3" />
+                ) : (
+                  <EyeOff className="h-3 w-3" />
+                )}
+                <span>Floating P&amp;L</span>
+              </button>
+
               {/* Toggle Avg Price (Modal Beli Rata-Rata & P&L) */}
               <button
                 type="button"
@@ -2726,6 +2887,20 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                                   <div className="flex-1 space-y-1">
                                     <div className="flex items-center justify-between gap-1">
                                       <span className="ui-text-main font-bold text-xs">{item.symbol}</span>
+                                      {effectiveShowFloatingPnl && item.unrealizedGainIdr !== undefined && (
+                                        <span
+                                          className={`rounded px-1 py-0.2 font-mono text-[9px] font-bold tabular-nums ${
+                                            item.unrealizedGainIdr >= 0
+                                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                              : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                          }`}
+                                          title={`Unrealized P&L: ${item.unrealizedGainPercent !== undefined ? `${item.unrealizedGainPercent >= 0 ? '+' : ''}${item.unrealizedGainPercent}% ` : ''}(${formatRebalancerMoneyWithIdr(item.unrealizedGainIdr, activeCurrency, usdIdrRate)})`}
+                                        >
+                                          {item.unrealizedGainPercent !== undefined
+                                            ? `P&L ${item.unrealizedGainPercent >= 0 ? '+' : ''}${item.unrealizedGainPercent}%`
+                                            : `P&L ${item.unrealizedGainIdr >= 0 ? '+' : ''}${formatRebalancerMoney(item.unrealizedGainIdr, activeCurrency, usdIdrRate, true)}`}
+                                        </span>
+                                      )}
                                     </div>
 
                                     <div className="flex items-center gap-1.5 pt-0.5">
@@ -2758,6 +2933,10 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                               ? ((h.currentPrice - asset.defaultPrice) / asset.defaultPrice) * 100
                               : 0;
                             const isPriceCustom = Math.abs(priceDiffPct) >= 0.1;
+                            const showDesktopRowPnl =
+                              item.unrealizedGainIdr !== undefined &&
+                              ((item.pnlSource === 'cost-basis' && effectiveShowFloatingPnl) ||
+                                (item.pnlSource === 'avg-price' && effectiveShowAvgBuyPrice));
 
                             return (
                               <div className="flex items-start gap-2">
@@ -2769,16 +2948,18 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                                   <div className="flex items-center justify-between gap-1">
                                     <span className="ui-text-main font-bold text-xs">{item.symbol}</span>
                                     <div className="flex items-center gap-1">
-                                      {effectiveShowAvgBuyPrice && item.unrealizedGainPercent !== undefined && (
+                                      {showDesktopRowPnl && (
                                         <span
-                                          className={`rounded px-1 py-0.2 font-mono text-[9px] font-bold ${
-                                            item.unrealizedGainPercent >= 0
+                                          className={`rounded px-1 py-0.2 font-mono text-[9px] font-bold tabular-nums ${
+                                            (item.unrealizedGainIdr ?? 0) >= 0
                                               ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                                               : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
                                           }`}
-                                          title={`Unrealized P&L: ${item.unrealizedGainPercent >= 0 ? '+' : ''}${item.unrealizedGainPercent}% (${formatRebalancerMoneyWithIdr(item.unrealizedGainIdr ?? 0, activeCurrency, usdIdrRate)})`}
+                                          title={`Unrealized P&L: ${item.unrealizedGainPercent !== undefined ? `${item.unrealizedGainPercent >= 0 ? '+' : ''}${item.unrealizedGainPercent}% ` : ''}(${formatRebalancerMoneyWithIdr(item.unrealizedGainIdr ?? 0, activeCurrency, usdIdrRate)})`}
                                         >
-                                          P&L {item.unrealizedGainPercent >= 0 ? '+' : ''}{item.unrealizedGainPercent}%
+                                          {item.unrealizedGainPercent !== undefined
+                                            ? `P&L ${item.unrealizedGainPercent >= 0 ? '+' : ''}${item.unrealizedGainPercent}%`
+                                            : `P&L ${(item.unrealizedGainIdr ?? 0) >= 0 ? '+' : ''}${formatRebalancerMoney(item.unrealizedGainIdr ?? 0, activeCurrency, usdIdrRate, true)}`}
                                         </span>
                                       )}
                                       {isPriceCustom && (
@@ -3014,6 +3195,7 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                                           initialCapitalMenu1Idr *
                                             ((targetWeights[item.assetId] ?? 0) / 100)
                                         ),
+                                        costBasisIdr: undefined,
                                       })
                                     }
                                     title="Isi otomatis sesuai porsi Modal Awal Menu 1"
@@ -3026,6 +3208,7 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                                     onClick={() =>
                                       onUpdateHolding(item.assetId, {
                                         currentValueIdr: 0,
+                                        costBasisIdr: undefined,
                                       })
                                     }
                                     className="ui-subtle ui-text-muted rounded px-1 py-0.5 hover:text-rose-500"
@@ -3118,6 +3301,25 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                                 />
                               </div>
                             </div>
+                          )}
+                          {effectiveShowFloatingPnl && (
+                            <FloatingPnlInput
+                              symbol={item.symbol}
+                              currentValueIdr={item.initialValueIdr}
+                              costBasisIdr={h.costBasisIdr}
+                              onChangeCostBasisIdr={(nextCost) =>
+                                onUpdateHolding(item.assetId, {
+                                  costBasisIdr: nextCost,
+                                })
+                              }
+                              currency={
+                                holdingEntryMode === 'nominal'
+                                  ? (h.inputCurrency ?? activeCurrency)
+                                  : activeCurrency
+                              }
+                              usdIdrRate={usdIdrRate}
+                              compact
+                            />
                           )}
                         </td>
 
@@ -3423,16 +3625,20 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                             <span className="ui-text-muted font-normal">
                               • {item.name}
                             </span>
-                            {effectiveShowAvgBuyPrice && item.unrealizedGainPercent !== undefined && (
+                            {item.unrealizedGainIdr !== undefined &&
+                              ((item.pnlSource === 'cost-basis' && effectiveShowFloatingPnl) ||
+                                (item.pnlSource === 'avg-price' && effectiveShowAvgBuyPrice)) && (
                               <span
-                                className={`rounded px-1 py-0.2 font-mono text-[9px] font-bold ${
-                                  item.unrealizedGainPercent >= 0
+                                className={`rounded px-1 py-0.2 font-mono text-[9px] font-bold tabular-nums ${
+                                  item.unrealizedGainIdr >= 0
                                     ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                                     : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
                                 }`}
-                                title={`Unrealized P&L: ${item.unrealizedGainPercent >= 0 ? '+' : ''}${item.unrealizedGainPercent}% (${formatRebalancerMoneyWithIdr(item.unrealizedGainIdr ?? 0, activeCurrency, usdIdrRate)})`}
+                                title={`Unrealized P&L: ${item.unrealizedGainPercent !== undefined ? `${item.unrealizedGainPercent >= 0 ? '+' : ''}${item.unrealizedGainPercent}% ` : ''}(${formatRebalancerMoneyWithIdr(item.unrealizedGainIdr, activeCurrency, usdIdrRate)})`}
                               >
-                                P&L {item.unrealizedGainPercent >= 0 ? '+' : ''}{item.unrealizedGainPercent}%
+                                {item.unrealizedGainPercent !== undefined
+                                  ? `P&L ${item.unrealizedGainPercent >= 0 ? '+' : ''}${item.unrealizedGainPercent}%`
+                                  : `P&L ${item.unrealizedGainIdr >= 0 ? '+' : ''}${formatRebalancerMoney(item.unrealizedGainIdr, activeCurrency, usdIdrRate, true)}`}
                               </span>
                             )}
                           </div>
@@ -3849,6 +4055,7 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                                 initialCapitalMenu1Idr *
                                   ((targetWeights[item.assetId] ?? 0) / 100)
                               ),
+                              costBasisIdr: undefined,
                             })
                           }
                           className="ui-subtle ui-text-secondary rounded px-1.5 py-0.5 font-mono hover:text-emerald-600"
@@ -3871,6 +4078,7 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                             onUpdateHolding(item.assetId, {
                               currentValueIdr: 0,
                               units: 0,
+                              costBasisIdr: undefined,
                             })
                           }
                           className="ui-subtle ui-text-muted rounded px-1.5 py-0.5 font-mono hover:text-rose-500"
@@ -3878,6 +4086,20 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                           Reset {cardActionCurrency === 'USD' ? '$0' : 'Rp 0'}
                         </button>
                       </div>
+                      {effectiveShowFloatingPnl && (
+                        <FloatingPnlInput
+                          symbol={item.symbol}
+                          currentValueIdr={item.initialValueIdr}
+                          costBasisIdr={h.costBasisIdr}
+                          onChangeCostBasisIdr={(nextCost) =>
+                            onUpdateHolding(item.assetId, {
+                              costBasisIdr: nextCost,
+                            })
+                          }
+                          currency={cardActionCurrency}
+                          usdIdrRate={usdIdrRate}
+                        />
+                      )}
                     </div>
                       );
                     })()}
@@ -4512,7 +4734,16 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
               Jurnal Riwayat Rebalancing &amp; Net Worth
             </h3>
           </button>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setRebalancerSubMode('wealth')}
+              className="border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center gap-1 rounded-lg px-2.5 py-0.5 text-xs font-semibold transition"
+              title="Buka tab Wealth & P&L untuk grafik Net Worth vs Modal & kurva Floating P&L lengkap"
+            >
+              <LineChartIcon className="h-3.5 w-3.5" />
+              <span>Buka Grafik Wealth &amp; P&amp;L &rarr;</span>
+            </button>
             <span className="ui-subtle ui-text-secondary rounded-md px-2 py-0.5 font-mono text-xs font-semibold">
               {rebalanceHistory.length} Snapshot
             </span>
@@ -4631,7 +4862,13 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                     </tr>
                   </thead>
                   <tbody>
-                    {rebalanceHistory.map((h) => (
+                    {rebalanceHistory.map((h) => {
+                      const entryWealth = resolveHistoryEntryWealthMetrics(
+                        h,
+                        allAssets,
+                        usdIdrRate
+                      );
+                      return (
                       <tr key={h.id} className="hover:bg-zinc-500/5">
                         <td className="ui-border ui-text-secondary border-b px-3 py-2 font-mono whitespace-nowrap">
                           {h.timestamp}
@@ -4655,6 +4892,27 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                             usdIdrRate={usdIdrRate}
                             className="items-end"
                           />
+                          {entryWealth.hasRecordedPnl && (
+                            <div
+                              className={`text-[10px] font-semibold tabular-nums mt-0.5 ${
+                                entryWealth.floatingPnlIdr > 0
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : entryWealth.floatingPnlIdr < 0
+                                    ? 'text-rose-600 dark:text-rose-400'
+                                    : 'ui-text-muted'
+                              }`}
+                            >
+                              P&amp;L {entryWealth.floatingPnlIdr > 0 ? '+' : ''}
+                              {formatRebalancerMoney(
+                                entryWealth.floatingPnlIdr,
+                                activeCurrency,
+                                usdIdrRate,
+                                true
+                              )}{' '}
+                              ({entryWealth.floatingPnlPercent > 0 ? '+' : ''}
+                              {entryWealth.floatingPnlPercent.toFixed(1)}%)
+                            </div>
+                          )}
                         </td>
                         <td className="ui-border border-b px-3 py-2">
                           <div className="flex flex-wrap gap-1">
@@ -4702,7 +4960,8 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                           </div>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
