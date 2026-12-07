@@ -78,6 +78,155 @@ export function deriveCostBasisFromFloatingPnl(
   return Math.max(0, Math.round(currentValueIdr - safePnl));
 }
 
+export function roundAvgBuyPrice(
+  avgInAssetCurrency: number,
+  asset: AssetDefinition
+): number {
+  if (!Number.isFinite(avgInAssetCurrency) || avgInAssetCurrency <= 0) {
+    return 0;
+  }
+  if (asset.currency === 'IDR') {
+    return Math.round(avgInAssetCurrency);
+  }
+  if (asset.category === 'crypto' || avgInAssetCurrency < 10) {
+    return Number(avgInAssetCurrency.toFixed(4));
+  }
+  return Number(avgInAssetCurrency.toFixed(2));
+}
+
+export function getHoldingEffectiveUnits(
+  asset: AssetDefinition,
+  holding: HoldingEntry | undefined,
+  inputMode: 'nominal' | 'units',
+  usdIdrRate: number
+): number {
+  if (!holding) return 0;
+  const isNominal =
+    holding.isNominalOnly ??
+    asset.isNominalOnly ??
+    (asset.category === 'bonds' || asset.category === 'money-market');
+  if (isNominal) return 0;
+
+  if (inputMode === 'units') {
+    return Math.max(0, Number.isFinite(holding.units) ? holding.units : 0);
+  }
+
+  const safeRate =
+    Number.isFinite(usdIdrRate) && usdIdrRate > 0 ? usdIdrRate : 1;
+  const spotNative =
+    holding.currentPrice > 0 ? holding.currentPrice : asset.defaultPrice;
+  const spotIdr =
+    asset.currency === 'USD' ? spotNative * safeRate : spotNative;
+  const valIdr = Math.max(
+    0,
+    Number.isFinite(holding.currentValueIdr) ? holding.currentValueIdr : 0
+  );
+  return spotIdr > 0 ? valIdr / spotIdr : 0;
+}
+
+export function deriveCostBasisIdrFromAvgPrice(params: {
+  asset: AssetDefinition;
+  holding: HoldingEntry | undefined;
+  avgBuyPrice: number;
+  inputMode: 'nominal' | 'units';
+  usdIdrRate: number;
+}): number | undefined {
+  const { asset, holding, avgBuyPrice, inputMode, usdIdrRate } = params;
+  if (!Number.isFinite(avgBuyPrice) || avgBuyPrice <= 0) return undefined;
+  const units = getHoldingEffectiveUnits(asset, holding, inputMode, usdIdrRate);
+  if (units <= 0) return undefined;
+
+  const safeRate =
+    Number.isFinite(usdIdrRate) && usdIdrRate > 0 ? usdIdrRate : 1;
+  const fxRate = asset.currency === 'USD' ? safeRate : 1;
+  return Math.max(0, Math.round(units * avgBuyPrice * fxRate));
+}
+
+export function deriveAvgBuyPriceFromCostBasis(params: {
+  asset: AssetDefinition;
+  holding: HoldingEntry | undefined;
+  costBasisIdr: number;
+  inputMode: 'nominal' | 'units';
+  usdIdrRate: number;
+}): number | undefined {
+  const { asset, holding, costBasisIdr, inputMode, usdIdrRate } = params;
+  if (!Number.isFinite(costBasisIdr) || costBasisIdr <= 0) return undefined;
+  const units = getHoldingEffectiveUnits(asset, holding, inputMode, usdIdrRate);
+  if (units <= 0) return undefined;
+
+  const safeRate =
+    Number.isFinite(usdIdrRate) && usdIdrRate > 0 ? usdIdrRate : 1;
+  const fxRate = asset.currency === 'USD' ? safeRate : 1;
+  const rawAvg = costBasisIdr / (units * fxRate);
+  if (!Number.isFinite(rawAvg) || rawAvg <= 0) return undefined;
+  return roundAvgBuyPrice(rawAvg, asset);
+}
+
+export function buildAvgPriceSyncPatch(params: {
+  asset: AssetDefinition;
+  holding: HoldingEntry | undefined;
+  avgBuyPrice: number | undefined;
+  inputMode: 'nominal' | 'units';
+  usdIdrRate: number;
+}): Partial<HoldingEntry> {
+  const { asset, holding, avgBuyPrice, inputMode, usdIdrRate } = params;
+  if (avgBuyPrice === undefined || !Number.isFinite(avgBuyPrice) || avgBuyPrice <= 0) {
+    return {
+      avgBuyPrice: undefined,
+      costBasisIdr: undefined,
+    };
+  }
+  const costBasisIdr = deriveCostBasisIdrFromAvgPrice({
+    asset,
+    holding,
+    avgBuyPrice,
+    inputMode,
+    usdIdrRate,
+  });
+  return {
+    avgBuyPrice,
+    costBasisIdr,
+  };
+}
+
+export function buildCostBasisSyncPatch(params: {
+  asset: AssetDefinition;
+  holding: HoldingEntry | undefined;
+  costBasisIdr: number | undefined;
+  inputMode: 'nominal' | 'units';
+  usdIdrRate: number;
+}): Partial<HoldingEntry> {
+  const { asset, holding, costBasisIdr, inputMode, usdIdrRate } = params;
+  const isNominal =
+    holding?.isNominalOnly ??
+    asset.isNominalOnly ??
+    (asset.category === 'bonds' || asset.category === 'money-market');
+
+  if (costBasisIdr === undefined || !Number.isFinite(costBasisIdr) || costBasisIdr < 0) {
+    return isNominal
+      ? { costBasisIdr: undefined }
+      : { costBasisIdr: undefined, avgBuyPrice: undefined };
+  }
+
+  const roundedCost = Math.max(0, Math.round(costBasisIdr));
+  if (isNominal) {
+    return { costBasisIdr: roundedCost };
+  }
+
+  const derivedAvg = deriveAvgBuyPriceFromCostBasis({
+    asset,
+    holding,
+    costBasisIdr: roundedCost,
+    inputMode,
+    usdIdrRate,
+  });
+
+  return {
+    costBasisIdr: roundedCost,
+    avgBuyPrice: derivedAvg,
+  };
+}
+
 /**
  * Computes pre-shock current IDR value of a holding using the active input mode.
  */

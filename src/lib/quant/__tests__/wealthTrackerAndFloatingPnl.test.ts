@@ -2,9 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { CORE_AND_EXPANDED_ASSETS } from '../../../data/presets';
 import { HoldingEntry, RebalanceHistoryEntry } from '../types';
 import {
+  buildAvgPriceSyncPatch,
+  buildCostBasisSyncPatch,
   buildWealthHistorySeries,
   computePortfolioWealthSummary,
+  deriveAvgBuyPriceFromCostBasis,
   deriveCostBasisFromFloatingPnl,
+  deriveCostBasisIdrFromAvgPrice,
   resolveHistoryEntryWealthMetrics,
   resolveHoldingCostBasisAndPnl,
 } from '../wealthTracker';
@@ -538,5 +542,280 @@ describe('Wealth Tracker & Floating Profit/Loss Engine', () => {
     expect(
       parsed.data?.data.menu2_rebalancer.rebalanceHistory[0].totalFloatingPnlAfterIdr
     ).toBe(5_000_000);
+  });
+
+  describe('2-Way Avg Price <-> Cost Basis / Floating P&L Sync', () => {
+    const rate = 16_000;
+
+    it('derives exact costBasisIdr from avgBuyPrice for IDR, USD ETF, and Crypto in both nominal and units modes, and clears both cleanly', () => {
+      // IDR Stock: BBCA 1,000 shares @ currentPrice 8,500 (Rp 8,500,000), avgBuyPrice 10,000 => costBasisIdr = Rp 10,000,000
+      const bbcaHolding: HoldingEntry = {
+        assetId: 'BBCA',
+        currentValueIdr: 8_500_000,
+        units: 1_000,
+        currentPrice: 8_500,
+        shockPercent: 0,
+      };
+      const bbcaPatchNominal = buildAvgPriceSyncPatch({
+        asset: bbca,
+        holding: bbcaHolding,
+        avgBuyPrice: 10_000,
+        inputMode: 'nominal',
+        usdIdrRate: rate,
+      });
+      expect(bbcaPatchNominal).toEqual({
+        avgBuyPrice: 10_000,
+        costBasisIdr: 10_000_000,
+      });
+
+      // US ETF: SPY 2 shares @ $550, avgBuyPrice $500 => 2 * 500 * 16,000 = Rp 16,000,000
+      const spyHolding: HoldingEntry = {
+        assetId: 'SPY',
+        currentValueIdr: 2 * 550 * rate,
+        units: 2,
+        currentPrice: 550,
+        shockPercent: 0,
+      };
+      expect(
+        buildAvgPriceSyncPatch({
+          asset: spy,
+          holding: spyHolding,
+          avgBuyPrice: 500,
+          inputMode: 'units',
+          usdIdrRate: rate,
+        })
+      ).toEqual({
+        avgBuyPrice: 500,
+        costBasisIdr: 16_000_000,
+      });
+
+      // Crypto: BTC 0.25 BTC @ $90,000, avgBuyPrice $80,000 => 0.25 * 80,000 * 16,000 = Rp 320,000,000
+      const btcHolding: HoldingEntry = {
+        assetId: 'BTC',
+        currentValueIdr: 0.25 * 90_000 * rate,
+        units: 0.25,
+        currentPrice: 90_000,
+        shockPercent: 0,
+      };
+      expect(
+        buildAvgPriceSyncPatch({
+          asset: btc,
+          holding: btcHolding,
+          avgBuyPrice: 80_000,
+          inputMode: 'nominal',
+          usdIdrRate: rate,
+        })
+      ).toEqual({
+        avgBuyPrice: 80_000,
+        costBasisIdr: 320_000_000,
+      });
+
+      // Clearing avgBuyPrice clears both avgBuyPrice and costBasisIdr
+      expect(
+        buildAvgPriceSyncPatch({
+          asset: bbca,
+          holding: bbcaHolding,
+          avgBuyPrice: undefined,
+          inputMode: 'nominal',
+          usdIdrRate: rate,
+        })
+      ).toEqual({
+        avgBuyPrice: undefined,
+        costBasisIdr: undefined,
+      });
+    });
+
+    it('keeps avgBuyPrice when holding balance is zero with undefined costBasisIdr (ready for auto-seed)', () => {
+      const zeroHolding: HoldingEntry = {
+        assetId: 'BBCA',
+        currentValueIdr: 0,
+        units: 0,
+        currentPrice: 8_500,
+        shockPercent: 0,
+      };
+      const patch = buildAvgPriceSyncPatch({
+        asset: bbca,
+        holding: zeroHolding,
+        avgBuyPrice: 9_200,
+        inputMode: 'nominal',
+        usdIdrRate: rate,
+      });
+      expect(patch.avgBuyPrice).toBe(9_200);
+      expect(patch.costBasisIdr).toBeUndefined();
+    });
+
+    it('reverse-syncs avgBuyPrice from costBasisIdr for unit assets, preserves nominal-only assets without avgBuyPrice, and clears cleanly', () => {
+      const bbcaHolding: HoldingEntry = {
+        assetId: 'BBCA',
+        currentValueIdr: 8_500_000,
+        units: 1_000,
+        currentPrice: 8_500,
+        shockPercent: 0,
+      };
+      // Floating loss -1,500,000 -> costBasisIdr 10,000,000 -> avgBuyPrice 10,000
+      expect(
+        buildCostBasisSyncPatch({
+          asset: bbca,
+          holding: bbcaHolding,
+          costBasisIdr: 10_000_000,
+          inputMode: 'nominal',
+          usdIdrRate: rate,
+        })
+      ).toEqual({
+        costBasisIdr: 10_000_000,
+        avgBuyPrice: 10_000,
+      });
+
+      // 100% profit case (costBasisIdr = 0) preserves valid costBasisIdr: 0
+      expect(
+        buildCostBasisSyncPatch({
+          asset: bbca,
+          holding: bbcaHolding,
+          costBasisIdr: 0,
+          inputMode: 'nominal',
+          usdIdrRate: rate,
+        })
+      ).toEqual({
+        costBasisIdr: 0,
+        avgBuyPrice: undefined,
+      });
+
+      // Crypto reverse sync: 0.25 BTC, costBasisIdr Rp 320,000,000 => $80,000
+      const btcHolding: HoldingEntry = {
+        assetId: 'BTC',
+        currentValueIdr: 0.25 * 90_000 * rate,
+        units: 0.25,
+        currentPrice: 90_000,
+        shockPercent: 0,
+      };
+      expect(
+        buildCostBasisSyncPatch({
+          asset: btc,
+          holding: btcHolding,
+          costBasisIdr: 320_000_000,
+          inputMode: 'units',
+          usdIdrRate: rate,
+        })
+      ).toEqual({
+        costBasisIdr: 320_000_000,
+        avgBuyPrice: 80_000,
+      });
+
+      // Nominal-only asset (RDPT) never sets avgBuyPrice
+      const rdptHolding: HoldingEntry = {
+        assetId: 'RDPT',
+        currentValueIdr: 31_500_000,
+        units: 31_500_000,
+        currentPrice: 1,
+        shockPercent: 0,
+        isNominalOnly: true,
+      };
+      const rdptPatch = buildCostBasisSyncPatch({
+        asset: rdpt,
+        holding: rdptHolding,
+        costBasisIdr: 30_000_000,
+        inputMode: 'nominal',
+        usdIdrRate: rate,
+      });
+      expect(rdptPatch).toEqual({ costBasisIdr: 30_000_000 });
+      expect('avgBuyPrice' in rdptPatch).toBe(false);
+
+      // Clearing costBasisIdr on unit asset clears both costBasisIdr and avgBuyPrice
+      expect(
+        buildCostBasisSyncPatch({
+          asset: bbca,
+          holding: bbcaHolding,
+          costBasisIdr: undefined,
+          inputMode: 'nominal',
+          usdIdrRate: rate,
+        })
+      ).toEqual({
+        costBasisIdr: undefined,
+        avgBuyPrice: undefined,
+      });
+    });
+
+    it('preserves exact 2-way round-trip fidelity (Avg -> P&L -> Avg, P&L -> Avg -> P&L, and zero P&L at breakeven price)', () => {
+      const spyHolding: HoldingEntry = {
+        assetId: 'SPY',
+        currentValueIdr: 4 * 550 * rate,
+        units: 4,
+        currentPrice: 550,
+        shockPercent: 0,
+      };
+      const derivedCost = deriveCostBasisIdrFromAvgPrice({
+        asset: spy,
+        holding: spyHolding,
+        avgBuyPrice: 485.25,
+        inputMode: 'units',
+        usdIdrRate: rate,
+      })!;
+      const recoveredAvg = deriveAvgBuyPriceFromCostBasis({
+        asset: spy,
+        holding: spyHolding,
+        costBasisIdr: derivedCost,
+        inputMode: 'units',
+        usdIdrRate: rate,
+      });
+      expect(recoveredAvg).toBe(485.25);
+
+      // Breakeven exactness: avgBuyPrice === currentPrice yields exact 0 Floating P&L
+      const bbcaHolding: HoldingEntry = {
+        assetId: 'BBCA',
+        currentValueIdr: 17_000_000,
+        units: 2_000,
+        currentPrice: 8_500,
+        shockPercent: 0,
+      };
+      const breakevenPatch = buildAvgPriceSyncPatch({
+        asset: bbca,
+        holding: bbcaHolding,
+        avgBuyPrice: 8_500,
+        inputMode: 'nominal',
+        usdIdrRate: rate,
+      });
+      const res = resolveHoldingCostBasisAndPnl({
+        asset: bbca,
+        holding: { ...bbcaHolding, ...breakevenPatch },
+        inputMode: 'nominal',
+        usdIdrRate: rate,
+      });
+      expect(res.floatingPnlIdr).toBe(0);
+      expect(res.costBasisIdr).toBe(17_000_000);
+    });
+
+    it('reflects updated Saldo immediately against anchored Modal (Rp) in Mode Nominal', () => {
+      const initialHolding: HoldingEntry = {
+        assetId: 'BBCA',
+        currentValueIdr: 8_500_000,
+        units: 1_000,
+        currentPrice: 8_500,
+        shockPercent: 0,
+      };
+      const syncPatch = buildAvgPriceSyncPatch({
+        asset: bbca,
+        holding: initialHolding,
+        avgBuyPrice: 9_000,
+        inputMode: 'nominal',
+        usdIdrRate: rate,
+      });
+      expect(syncPatch.costBasisIdr).toBe(9_000_000);
+
+      // User later updates currentValueIdr in Mode Nominal from Rp 8.5M to Rp 9.5M while Modal (Rp 9M) remains anchored
+      const updatedHolding: HoldingEntry = {
+        ...initialHolding,
+        ...syncPatch,
+        currentValueIdr: 9_500_000,
+      };
+      const res = resolveHoldingCostBasisAndPnl({
+        asset: bbca,
+        holding: updatedHolding,
+        inputMode: 'nominal',
+        usdIdrRate: rate,
+      });
+      expect(res.costBasisIdr).toBe(9_000_000);
+      expect(res.floatingPnlIdr).toBe(500_000);
+      expect(res.source).toBe('cost-basis');
+    });
   });
 });

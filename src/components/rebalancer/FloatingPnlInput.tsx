@@ -12,6 +12,7 @@ export interface FloatingPnlInputProps {
   currency: CurrencyCode;
   usdIdrRate: number;
   compact?: boolean;
+  isSyncedWithAvg?: boolean;
 }
 
 /**
@@ -27,6 +28,7 @@ export const FloatingPnlInput: React.FC<FloatingPnlInputProps> = ({
   currency,
   usdIdrRate,
   compact = false,
+  isSyncedWithAvg = false,
 }) => {
   const isUsd = currency === 'USD';
   const hasCurrentValue = Number.isFinite(currentValueIdr) && currentValueIdr > 0;
@@ -288,7 +290,11 @@ export const FloatingPnlInput: React.FC<FloatingPnlInputProps> = ({
             onKeyDown={handleKeyDown}
             placeholder="Catat P&L"
             aria-label={`Floating P&L ${symbol} dalam ${isUsd ? 'USD' : 'IDR'}`}
-            title={`Ketik nominal Floating ${isLossDisplay ? 'Loss (-)' : 'Profit (+)'} ${symbol}. Tekan - / + untuk ganti tanda.`}
+            title={
+              isSyncedWithAvg
+                ? `Ketik nominal Floating ${isLossDisplay ? 'Loss (-)' : 'Profit (+)'} ${symbol} (tersinkronisasi 2-arah dengan Avg Price). Tekan - / + untuk ganti tanda.`
+                : `Ketik nominal Floating ${isLossDisplay ? 'Loss (-)' : 'Profit (+)'} ${symbol}. Tekan - / + untuk ganti tanda.`
+            }
             className={`ui-input rounded px-1.5 py-0.5 text-right font-mono tabular-nums text-[11px] font-semibold ${
               compact ? 'w-24' : 'w-24 sm:w-28'
             } ${
@@ -321,13 +327,21 @@ export const FloatingPnlInput: React.FC<FloatingPnlInputProps> = ({
       </div>
 
       {hasExplicitCostBasis && (
-        <div className="flex items-center justify-end gap-1.5 text-[9px] font-mono tabular-nums ui-text-muted">
+        <div className="flex flex-wrap items-center justify-end gap-1.5 text-[9px] font-mono tabular-nums ui-text-muted">
           <span>
             Modal:{' '}
             <strong className="ui-text-secondary font-semibold">
               {formatRebalancerMoney(costBasisIdr!, currency, usdIdrRate, true)}
             </strong>
           </span>
+          {isSyncedWithAvg && (
+            <span
+              className="rounded bg-emerald-500/10 px-1 py-0.2 text-[8px] font-semibold text-emerald-700 dark:text-emerald-300 select-none"
+              title="Tersinkronisasi otomatis 2-arah dengan Avg Price"
+            >
+              ↔ Avg
+            </span>
+          )}
           {floatingPnlPercent !== undefined && (
             <span
               className={`rounded px-1 py-0.2 font-bold ${

@@ -36,9 +36,12 @@ const RebalanceExecutionGuideModal = React.lazy(() =>
 );
 import { SmartDcaAdvisorPanel } from './SmartDcaAdvisorPanel';
 import { FloatingPnlInput } from './FloatingPnlInput';
+import { AvgPriceInput } from './AvgPriceInput';
 import { WealthTrackerPanel } from './WealthTrackerPanel';
 import { AverageCalculatorPanel } from './AverageCalculatorPanel';
 import {
+  buildAvgPriceSyncPatch,
+  buildCostBasisSyncPatch,
   computePortfolioWealthSummary,
   resolveHistoryEntryWealthMetrics,
 } from '../../lib/quant/wealthTracker';
@@ -253,20 +256,13 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
   };
   const isUsdMode = activeCurrency === 'USD';
 
-  const [localShowAvgBuyPrice, setLocalShowAvgBuyPrice] = useState<boolean>(false);
-  const effectiveShowAvgBuyPrice = showAvgBuyPrice ?? localShowAvgBuyPrice;
-  const handleToggleShowAvgBuyPrice = () => {
-    const next = !effectiveShowAvgBuyPrice;
-    setLocalShowAvgBuyPrice(next);
-    setShowAvgBuyPrice?.(next);
-  };
-
   const [localShowFloatingPnl, setLocalShowFloatingPnl] = useState<boolean>(true);
-  const effectiveShowFloatingPnl = showFloatingPnl ?? localShowFloatingPnl;
-  const handleToggleShowFloatingPnl = () => {
-    const next = !effectiveShowFloatingPnl;
+  const effectiveShowAvgAndPnl = showFloatingPnl ?? showAvgBuyPrice ?? localShowFloatingPnl;
+  const handleToggleShowAvgAndPnl = () => {
+    const next = !effectiveShowAvgAndPnl;
     setLocalShowFloatingPnl(next);
     setShowFloatingPnl?.(next);
+    setShowAvgBuyPrice?.(next);
   };
 
   const [isFxPopoverOpen, setIsFxPopoverOpen] = useState(false);
@@ -1021,9 +1017,9 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
         targetWeights,
         inputMode,
         usdIdrRate,
-        ignoreAvgBuyPrice: !effectiveShowAvgBuyPrice,
+        ignoreAvgBuyPrice: false,
       }),
-    [allAssets, holdings, targetWeights, inputMode, usdIdrRate, effectiveShowAvgBuyPrice]
+    [allAssets, holdings, targetWeights, inputMode, usdIdrRate]
   );
 
   const historyChartData = [...rebalanceHistory]
@@ -1267,7 +1263,7 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
           inputMode={inputMode}
           usdIdrRate={usdIdrRate}
           activeCurrency={activeCurrency}
-          ignoreAvgBuyPrice={!effectiveShowAvgBuyPrice}
+          ignoreAvgBuyPrice={false}
           wealthSummary={wealthSummary}
           onSwitchToRebalancer={() => setRebalancerSubMode('rebalance')}
           onExportHistoryCsv={exportCsvHistory}
@@ -2737,52 +2733,28 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                 </button>
               </div>
 
-              {/* Toggle Floating P&L (Catatan Profit/Loss Per Aset) */}
+              {/* Unified Toggle Avg & P&L */}
               <button
                 type="button"
-                aria-pressed={effectiveShowFloatingPnl}
-                onClick={handleToggleShowFloatingPnl}
+                aria-pressed={effectiveShowAvgAndPnl}
+                onClick={handleToggleShowAvgAndPnl}
                 className={`flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition ${
-                  effectiveShowFloatingPnl
+                  effectiveShowAvgAndPnl
                     ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold'
                     : 'ui-subtle ui-text-secondary hover:ui-text-main'
                 }`}
                 title={
-                  effectiveShowFloatingPnl
-                    ? 'Sembunyikan input Floating P&L per aset (data modal tetap tersimpan aman)'
-                    : 'Tampilkan input Floating P&L (+/-) untuk mencatat profit/loss semua aset termasuk RDPT/RDPU'
+                  effectiveShowAvgAndPnl
+                    ? 'Sembunyikan input Avg Price & Floating P&L di tabel (data modal & grafik Wealth tetap aktif)'
+                    : 'Tampilkan input Avg Price & Floating P&L 2-arah di tabel'
                 }
               >
-                {effectiveShowFloatingPnl ? (
+                {effectiveShowAvgAndPnl ? (
                   <Eye className="h-3 w-3" />
                 ) : (
                   <EyeOff className="h-3 w-3" />
                 )}
-                <span>Floating P&amp;L</span>
-              </button>
-
-              {/* Toggle Avg Price (Modal Beli Rata-Rata & P&L) */}
-              <button
-                type="button"
-                aria-pressed={effectiveShowAvgBuyPrice}
-                onClick={handleToggleShowAvgBuyPrice}
-                className={`flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition ${
-                  effectiveShowAvgBuyPrice
-                    ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold'
-                    : 'ui-subtle ui-text-secondary hover:ui-text-main'
-                }`}
-                title={
-                  effectiveShowAvgBuyPrice
-                    ? 'Sembunyikan input Avg Price & badge P&L (data avg tetap tersimpan aman)'
-                    : 'Tampilkan input Avg Price & badge P&L. Saat OFF, kalkulasi fokus ke nilai sekarang saja.'
-                }
-              >
-                {effectiveShowAvgBuyPrice ? (
-                  <Eye className="h-3 w-3" />
-                ) : (
-                  <EyeOff className="h-3 w-3" />
-                )}
-                <span>Avg Price</span>
+                <span>Avg &amp; P&amp;L</span>
               </button>
 
               {/* Toggle Uji Drop Harga */}
@@ -2883,6 +2855,10 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                       currentPrice: asset?.defaultPrice ?? 1,
                       shockPercent: 0,
                     };
+                    const isNominal =
+                      h.isNominalOnly ??
+                      asset?.isNominalOnly ??
+                      (asset?.category === 'bonds' || asset?.category === 'money-market');
 
                     return (
                       <tr
@@ -2898,11 +2874,6 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                           className="ui-card ui-border sticky left-0 z-10 border-b border-r px-2.5 py-2 font-normal shadow-[2px_0_5px_-2px_rgba(0,0,0,0.18)] min-w-[144px]"
                         >
                           {(() => {
-                            const isNominal =
-                              h.isNominalOnly ??
-                              asset?.isNominalOnly ??
-                              (asset?.category === 'bonds' || asset?.category === 'money-market');
-
                             if (isNominal) {
                               return (
                                 <div className="flex items-start gap-2">
@@ -2913,7 +2884,7 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                                   <div className="flex-1 space-y-1">
                                     <div className="flex items-center justify-between gap-1">
                                       <span className="ui-text-main font-bold text-xs">{item.symbol}</span>
-                                      {effectiveShowFloatingPnl && item.unrealizedGainIdr !== undefined && (
+                                      {effectiveShowAvgAndPnl && item.unrealizedGainIdr !== undefined && (
                                         <span
                                           className={`rounded px-1 py-0.2 font-mono text-[9px] font-bold tabular-nums ${
                                             item.unrealizedGainIdr >= 0
@@ -2960,9 +2931,8 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                               : 0;
                             const isPriceCustom = Math.abs(priceDiffPct) >= 0.1;
                             const showDesktopRowPnl =
-                              item.unrealizedGainIdr !== undefined &&
-                              ((item.pnlSource === 'cost-basis' && effectiveShowFloatingPnl) ||
-                                (item.pnlSource === 'avg-price' && effectiveShowAvgBuyPrice));
+                              effectiveShowAvgAndPnl &&
+                              item.unrealizedGainIdr !== undefined;
 
                             return (
                               <div className="flex items-start gap-2">
@@ -3092,46 +3062,29 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                                     </div>
                                   )}
 
-                                  {/* Feature 5: Optional Avg Buy Price (controlled independently via Avg Price toggle) */}
-                                  {effectiveShowAvgBuyPrice && (
+                                  {/* Feature 5: Optional Avg Buy Price (2-way synced with Floating P&L, controlled via Avg & P&L toggle) */}
+                                  {effectiveShowAvgAndPnl && (
                                     <div className="pt-1 mt-1 border-t border-black/5 dark:border-white/5">
-                                      <div className="flex items-center gap-1 pt-0.5" title="Harga modal beli rata-rata untuk tracking Unrealized P&L & proteksi selective-profit-trim">
-                                        <span className="ui-text-muted font-mono text-[9px] select-none">Avg:</span>
-                                        <span className="ui-text-muted font-mono text-[9px] select-none">
-                                          {asset?.currency === 'USD' ? '$' : 'Rp'}
-                                        </span>
-                                        <input
-                                          type="number"
-                                          step={asset?.currency === 'USD' ? (h.currentPrice < 10 ? '0.01' : '1') : '25'}
-                                          min={0}
-                                          placeholder="Modal Beli"
-                                          value={h.avgBuyPrice ?? ''}
-                                          onChange={(e) => {
-                                            const val = e.target.value ? Number(e.target.value) : undefined;
-                                            onUpdateHolding(item.assetId, {
-                                              avgBuyPrice: val && val > 0 ? val : undefined,
-                                            });
-                                          }}
-                                          className="ui-input rounded px-1.5 py-0.5 font-mono text-[10px] text-right"
-                                          style={{ width: asset?.currency === 'USD' ? '5.5rem' : '6.25rem' }}
-                                          aria-label={`Harga modal beli rata-rata ${item.symbol}`}
-                                        />
-                                        {h.avgBuyPrice && (
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              onUpdateHolding(item.assetId, {
-                                                avgBuyPrice: undefined,
-                                              })
-                                            }
-                                            aria-label="Hapus modal beli"
-                                            className="ui-text-muted hover:text-rose-500 p-1.5 rounded transition text-[10px]"
-                                            title="Hapus modal beli"
-                                          >
-                                            ✕
-                                          </button>
-                                        )}
-                                      </div>
+                                      <AvgPriceInput
+                                        symbol={item.symbol}
+                                        value={h.avgBuyPrice}
+                                        currency={asset?.currency ?? 'IDR'}
+                                        isCrypto={asset?.category === 'crypto'}
+                                        currentPrice={h.currentPrice}
+                                        onChange={(nextAvg) => {
+                                          if (!asset) return;
+                                          onUpdateHolding(
+                                            item.assetId,
+                                            buildAvgPriceSyncPatch({
+                                              asset,
+                                              holding: h,
+                                              avgBuyPrice: nextAvg,
+                                              inputMode,
+                                              usdIdrRate,
+                                            })
+                                          );
+                                        }}
+                                      />
                                     </div>
                                   )}
                                 </div>
@@ -3221,6 +3174,7 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                                           initialCapitalMenu1Idr *
                                             ((targetWeights[item.assetId] ?? 0) / 100)
                                         ),
+                                        avgBuyPrice: undefined,
                                         costBasisIdr: undefined,
                                       })
                                     }
@@ -3234,6 +3188,7 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                                     onClick={() =>
                                       onUpdateHolding(item.assetId, {
                                         currentValueIdr: 0,
+                                        avgBuyPrice: undefined,
                                         costBasisIdr: undefined,
                                       })
                                     }
@@ -3328,16 +3283,30 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                               </div>
                             </div>
                           )}
-                          {effectiveShowFloatingPnl && (
+                          {effectiveShowAvgAndPnl && (
                             <FloatingPnlInput
                               symbol={item.symbol}
                               currentValueIdr={item.initialValueIdr}
-                              costBasisIdr={h.costBasisIdr}
-                              onChangeCostBasisIdr={(nextCost) =>
-                                onUpdateHolding(item.assetId, {
-                                  costBasisIdr: nextCost,
-                                })
+                              costBasisIdr={
+                                h.costBasisIdr ??
+                                (item.pnlSource === 'avg-price' ? item.costBasisIdr : undefined)
                               }
+                              onChangeCostBasisIdr={(nextCost) => {
+                                if (!asset) {
+                                  onUpdateHolding(item.assetId, { costBasisIdr: nextCost });
+                                  return;
+                                }
+                                onUpdateHolding(
+                                  item.assetId,
+                                  buildCostBasisSyncPatch({
+                                    asset,
+                                    holding: h,
+                                    costBasisIdr: nextCost,
+                                    inputMode,
+                                    usdIdrRate,
+                                  })
+                                );
+                              }}
                               currency={
                                 holdingEntryMode === 'nominal'
                                   ? (h.inputCurrency ?? activeCurrency)
@@ -3345,6 +3314,7 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                               }
                               usdIdrRate={usdIdrRate}
                               compact
+                              isSyncedWithAvg={!isNominal}
                             />
                           )}
                         </td>
@@ -3651,9 +3621,8 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                             <span className="ui-text-muted font-normal">
                               • {item.name}
                             </span>
-                            {item.unrealizedGainIdr !== undefined &&
-                              ((item.pnlSource === 'cost-basis' && effectiveShowFloatingPnl) ||
-                                (item.pnlSource === 'avg-price' && effectiveShowAvgBuyPrice)) && (
+                            {effectiveShowAvgAndPnl &&
+                              item.unrealizedGainIdr !== undefined && (
                               <span
                                 className={`rounded px-1 py-0.2 font-mono text-[9px] font-bold tabular-nums ${
                                   item.unrealizedGainIdr >= 0
@@ -3764,45 +3733,29 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                                   </button>
                                 </div>
 
-                                {/* Feature 5: Optional Avg Buy Price (controlled via Avg Price toggle) */}
-                                {effectiveShowAvgBuyPrice && (
-                                  <div className="flex items-center gap-1 pt-0.5" title="Harga modal beli rata-rata untuk tracking Unrealized P&L & proteksi selective-profit-trim">
-                                    <span className="ui-text-muted font-mono text-[9px] select-none">Avg:</span>
-                                    <span className="ui-text-muted font-mono text-[9px] select-none">
-                                      {asset?.currency === 'USD' ? '$' : 'Rp'}
-                                    </span>
-                                    <input
-                                      type="number"
-                                      step={asset?.currency === 'USD' ? (h.currentPrice < 10 ? '0.01' : '1') : '25'}
-                                      min={0}
-                                      placeholder="Modal Beli"
-                                      value={h.avgBuyPrice ?? ''}
-                                      onChange={(e) => {
-                                        const val = e.target.value ? Number(e.target.value) : undefined;
-                                        onUpdateHolding(item.assetId, {
-                                          avgBuyPrice: val && val > 0 ? val : undefined,
-                                        });
-                                      }}
-                                      className="ui-input rounded px-1.5 py-0.5 font-mono text-[10px] text-right"
-                                      style={{ width: asset?.currency === 'USD' ? '5.75rem' : '6.75rem' }}
-                                      aria-label={`Harga modal beli rata-rata ${item.symbol}`}
-                                    />
-                                    {h.avgBuyPrice && (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          onUpdateHolding(item.assetId, {
-                                            avgBuyPrice: undefined,
-                                          })
-                                        }
-                                        aria-label="Hapus modal beli"
-                                          className="ui-text-muted hover:text-rose-500 p-1.5 rounded transition text-[10px]"
-                                        title="Hapus modal beli"
-                                      >
-                                        ✕
-                                      </button>
-                                    )}
-                                  </div>
+                                {/* Feature 5: Optional Avg Buy Price (2-way synced with Floating P&L, controlled via Avg & P&L toggle) */}
+                                {effectiveShowAvgAndPnl && (
+                                  <AvgPriceInput
+                                    symbol={item.symbol}
+                                    value={h.avgBuyPrice}
+                                    currency={asset?.currency ?? 'IDR'}
+                                    isCrypto={asset?.category === 'crypto'}
+                                    currentPrice={h.currentPrice}
+                                    width={asset?.currency === 'USD' ? '5.75rem' : '6.75rem'}
+                                    onChange={(nextAvg) => {
+                                      if (!asset) return;
+                                      onUpdateHolding(
+                                        item.assetId,
+                                        buildAvgPriceSyncPatch({
+                                          asset,
+                                          holding: h,
+                                          avgBuyPrice: nextAvg,
+                                          inputMode,
+                                          usdIdrRate,
+                                        })
+                                      );
+                                    }}
+                                  />
                                 )}
 
                                 {/* Quick Drop Chips */}
@@ -4081,6 +4034,7 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                                 initialCapitalMenu1Idr *
                                   ((targetWeights[item.assetId] ?? 0) / 100)
                               ),
+                              avgBuyPrice: undefined,
                               costBasisIdr: undefined,
                             })
                           }
@@ -4104,6 +4058,7 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                             onUpdateHolding(item.assetId, {
                               currentValueIdr: 0,
                               units: 0,
+                              avgBuyPrice: undefined,
                               costBasisIdr: undefined,
                             })
                           }
@@ -4112,18 +4067,33 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
                           Reset {cardActionCurrency === 'USD' ? '$0' : 'Rp 0'}
                         </button>
                       </div>
-                      {effectiveShowFloatingPnl && (
+                      {effectiveShowAvgAndPnl && (
                         <FloatingPnlInput
                           symbol={item.symbol}
                           currentValueIdr={item.initialValueIdr}
-                          costBasisIdr={h.costBasisIdr}
-                          onChangeCostBasisIdr={(nextCost) =>
-                            onUpdateHolding(item.assetId, {
-                              costBasisIdr: nextCost,
-                            })
+                          costBasisIdr={
+                            h.costBasisIdr ??
+                            (item.pnlSource === 'avg-price' ? item.costBasisIdr : undefined)
                           }
+                          onChangeCostBasisIdr={(nextCost) => {
+                            if (!asset) {
+                              onUpdateHolding(item.assetId, { costBasisIdr: nextCost });
+                              return;
+                            }
+                            onUpdateHolding(
+                              item.assetId,
+                              buildCostBasisSyncPatch({
+                                asset,
+                                holding: h,
+                                costBasisIdr: nextCost,
+                                inputMode,
+                                usdIdrRate,
+                              })
+                            );
+                          }}
                           currency={cardActionCurrency}
                           usdIdrRate={usdIdrRate}
+                          isSyncedWithAvg={!isNominal}
                         />
                       )}
                     </div>

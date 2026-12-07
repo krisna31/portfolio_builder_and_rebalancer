@@ -597,13 +597,17 @@ function AuthenticatedQuantPorto({
   const [rebalancerCurrency, setRebalancerCurrency] = useState<CurrencyCode>(() =>
     initialSaved?.rebalancerCurrency === 'USD' ? 'USD' : 'IDR'
   );
-  const [showAvgBuyPrice, setShowAvgBuyPrice] = useState<boolean>(() =>
-    Boolean(initialSaved?.showAvgBuyPrice ?? false)
-  );
   const [showFloatingPnl, setShowFloatingPnl] = useState<boolean>(() =>
     initialSaved?.showFloatingPnl !== undefined
       ? Boolean(initialSaved.showFloatingPnl)
       : true
+  );
+  const [showAvgBuyPrice, setShowAvgBuyPrice] = useState<boolean>(() =>
+    initialSaved?.showFloatingPnl !== undefined
+      ? Boolean(initialSaved.showFloatingPnl)
+      : initialSaved?.showAvgBuyPrice !== undefined
+        ? Boolean(initialSaved.showAvgBuyPrice)
+        : true
   );
   const [tacticalConfig, setTacticalConfig] = useState<ValuationSentimentConfig>(
     () => initialSaved?.tacticalConfig ?? {
@@ -1448,7 +1452,7 @@ function AuthenticatedQuantPorto({
         enableBrokerFees,
         filterDustTrades,
         tacticalConfig,
-        ignoreAvgBuyPrice: !showAvgBuyPrice,
+        ignoreAvgBuyPrice: false,
       }),
     [
       allAssets,
@@ -1463,7 +1467,6 @@ function AuthenticatedQuantPorto({
       enableBrokerFees,
       filterDustTrades,
       tacticalConfig,
-      showAvgBuyPrice,
     ]
   );
 
@@ -1776,12 +1779,13 @@ function AuthenticatedQuantPorto({
 
   // Handler: Update individual holding in Rebalancer
   const handleUpdateHolding = (assetId: string, patch: Partial<HoldingEntry>) => {
-    // If user manually edits currentValueIdr, units, currentPrice, costBasisIdr, or isNominalOnly, lock manual holdings so Menu 1 changes don't overwrite them
+    // If user manually edits currentValueIdr, units, currentPrice, avgBuyPrice, costBasisIdr, or isNominalOnly, lock manual holdings so Menu 1 changes don't overwrite them
     if (
       patch.currentValueIdr !== undefined ||
       patch.units !== undefined ||
       patch.currentPrice !== undefined ||
       patch.isNominalOnly !== undefined ||
+      'avgBuyPrice' in patch ||
       'costBasisIdr' in patch
     ) {
       setIsHoldingsSyncedWithMenu1(false);
@@ -1842,6 +1846,7 @@ function AuthenticatedQuantPorto({
         updated.currentValueIdr = Math.round(units * pIdr);
       }
       // Case 2: Nominal value is changed -> units are updated: currentValueIdr / priceIdr
+      // Existing costBasisIdr remains anchored (Nominal-mode anchor), or auto-seeds from avgBuyPrice when empty.
       else if (patch.currentValueIdr !== undefined && patch.units === undefined) {
         const isNominal = updated.isNominalOnly ?? isCatNominal;
         if (isNominal) {
@@ -1851,9 +1856,22 @@ function AuthenticatedQuantPorto({
             updated.currentPrice > 0 ? updated.currentPrice : (asset?.defaultPrice ?? 1);
           const pIdr = asset?.currency === 'USD' ? pNative * usdIdrRate : pNative;
           updated.units = Number((patch.currentValueIdr / Math.max(0.0001, pIdr)).toFixed(asset?.category === 'crypto' ? 8 : 4));
+          if (
+            !('costBasisIdr' in patch) &&
+            existing.costBasisIdr === undefined &&
+            updated.avgBuyPrice !== undefined &&
+            updated.avgBuyPrice > 0 &&
+            patch.currentValueIdr > 0
+          ) {
+            const fxRate = asset?.currency === 'USD' ? usdIdrRate : 1;
+            updated.costBasisIdr = Math.max(
+              0,
+              Math.round(updated.units * updated.avgBuyPrice * fxRate)
+            );
+          }
         }
       }
-      // Case 3: Units are changed -> currentValueIdr is updated: units * priceIdr
+      // Case 3: Units are changed -> currentValueIdr is updated: units * priceIdr, and scale costBasisIdr when avgBuyPrice exists
       else if (patch.units !== undefined && patch.currentValueIdr === undefined) {
         const isNominal = updated.isNominalOnly ?? isCatNominal;
         if (isNominal) {
@@ -1863,6 +1881,17 @@ function AuthenticatedQuantPorto({
             updated.currentPrice > 0 ? updated.currentPrice : (asset?.defaultPrice ?? 1);
           const pIdr = asset?.currency === 'USD' ? pNative * usdIdrRate : pNative;
           updated.currentValueIdr = Math.round(patch.units * pIdr);
+          if (
+            !('costBasisIdr' in patch) &&
+            updated.avgBuyPrice !== undefined &&
+            updated.avgBuyPrice > 0
+          ) {
+            const fxRate = asset?.currency === 'USD' ? usdIdrRate : 1;
+            updated.costBasisIdr =
+              patch.units > 0
+                ? Math.max(0, Math.round(patch.units * updated.avgBuyPrice * fxRate))
+                : undefined;
+          }
         }
       }
 
@@ -2212,7 +2241,7 @@ function AuthenticatedQuantPorto({
       hasManualTableEdits,
       hasPlanOverride,
       baselineHoldings: manualEditBaselineRef.current ?? undefined,
-      preserveAvgBuyPrice: !showAvgBuyPrice,
+      preserveAvgBuyPrice: false,
     });
 
     setRebalanceHistory((prev) => [newEntry, ...prev]);
