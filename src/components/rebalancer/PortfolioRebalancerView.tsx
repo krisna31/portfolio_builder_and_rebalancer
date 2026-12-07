@@ -37,6 +37,7 @@ const RebalanceExecutionGuideModal = React.lazy(() =>
 import { SmartDcaAdvisorPanel } from './SmartDcaAdvisorPanel';
 import { FloatingPnlInput } from './FloatingPnlInput';
 import { WealthTrackerPanel } from './WealthTrackerPanel';
+import { AverageCalculatorPanel } from './AverageCalculatorPanel';
 import {
   computePortfolioWealthSummary,
   resolveHistoryEntryWealthMetrics,
@@ -83,6 +84,7 @@ import {
   EyeOff,
   ArrowLeftRight,
   LineChart as LineChartIcon,
+  Calculator,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -270,7 +272,7 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
   const [isFxPopoverOpen, setIsFxPopoverOpen] = useState(false);
   const fxPopoverRef = React.useRef<HTMLDivElement>(null);
 
-  const [rebalancerSubMode, setRebalancerSubMode] = useState<'rebalance' | 'smart-dca' | 'wealth'>('rebalance');
+  const [rebalancerSubMode, setRebalancerSubMode] = useState<'rebalance' | 'smart-dca' | 'wealth' | 'avg-calc'>('rebalance');
   const [showShockSliders, setShowShockSliders] = useState(false);
   const [showPriceSimControls, setShowPriceSimControls] = useState(false);
   const [isHoldingsTextModalOpen, setIsHoldingsTextModalOpen] = useState(false);
@@ -1092,6 +1094,18 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
               </span>
             )}
           </button>
+          <button
+            type="button"
+            onClick={() => setRebalancerSubMode('avg-calc')}
+            className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+              rebalancerSubMode === 'avg-calc'
+                ? 'bg-emerald-600 text-white shadow-xs'
+                : 'ui-text-secondary hover:ui-text-main'
+            }`}
+          >
+            <Calculator className="h-3.5 w-3.5" />
+            <span>Avg Calculator</span>
+          </button>
         </div>
 
         {/* Right: Currency Mode Switcher (IDR / USD) & Quick FX Rate Editor */}
@@ -1263,6 +1277,18 @@ export const PortfolioRebalancerView: React.FC<PortfolioRebalancerViewProps> = (
               ? (entry) => setUndoTargetEntry(entry)
               : undefined
           }
+        />
+      ) : rebalancerSubMode === 'avg-calc' ? (
+        <AverageCalculatorPanel
+          allAssets={allAssets}
+          holdings={holdings}
+          inputMode={inputMode}
+          usdIdrRate={usdIdrRate}
+          activeCurrency={activeCurrency}
+          enableBrokerFees={enableBrokerFees}
+          isGuestMode={isGuestMode}
+          onUpdateHolding={onUpdateHolding}
+          onSwitchToRebalancer={() => setRebalancerSubMode('rebalance')}
         />
       ) : (
         <>

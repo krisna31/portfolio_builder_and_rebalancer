@@ -752,6 +752,7 @@ function AuthenticatedQuantPorto({
         localStorage.removeItem('quantporto_usd_18k_default_v1');
         localStorage.removeItem('quantporto_asset_dividends');
         localStorage.removeItem('quantporto_roadmap_settings_v1');
+        localStorage.removeItem('quantporto_avg_calculator_v1');
         localStorage.removeItem('color-scheme');
         localStorage.removeItem('quantporto-theme-id');
       }

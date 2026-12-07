@@ -22,6 +22,7 @@ export const GUEST_STORAGE_KEYS = {
   BUILDER_COLLAPSED: 'quantporto_guest_builder_collapsed_v1',
   REBALANCER_COLLAPSED: 'quantporto_guest_rebalancer_collapsed_v1',
   ROADMAP_COLLAPSED: 'quantporto_guest_roadmap_collapsed_v1',
+  AVG_CALCULATOR: 'quantporto_guest_avg_calculator_v1',
   TOUR_SEEN: 'quantporto_guest_tour_seen_v2',
   THEME_ID: 'quantporto_guest_theme_id',
   COLOR_SCHEME: 'quantporto_guest_color_scheme',
