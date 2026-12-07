@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-11-30T04:00:36.446178+00:00",
+  "updatedAt": "2026-12-07T04:05:51.897027+00:00",
   "source": "GitHub Actions Automated 5Y Rolling Market Data + Video Baseline",
-  "usdIdrRate": 18375,
+  "usdIdrRate": 18400,
   "assets": {
     "RDPU": {
       "price": 1850,
@@ -16,87 +16,87 @@
       "volatility5y": 4.1
     },
     "BBCA": {
-      "price": 5965.0,
-      "cagr5y": -0.95,
+      "price": 6100.0,
+      "cagr5y": -0.51,
       "maxDrawdown5y": 49.34,
-      "volatility5y": 22.5,
+      "volatility5y": 22.52,
       "dataYears": 5.0,
       "high5y": 9772.8,
-      "high52w": 7849.89,
-      "drawdownFrom5yHigh": 38.96,
-      "drawdown52w": 24.01
+      "high52w": 7684.38,
+      "drawdownFrom5yHigh": 37.58,
+      "drawdown52w": 20.62
     },
     "GLD": {
-      "price": 334.4,
-      "cagr5y": 14.89,
+      "price": 346.91,
+      "cagr5y": 15.74,
       "maxDrawdown5y": 33.26,
-      "volatility5y": 17.7,
+      "volatility5y": 17.77,
       "dataYears": 5.0,
       "high5y": 483.75,
       "high52w": 483.75,
-      "drawdownFrom5yHigh": 30.87,
-      "drawdown52w": 30.87
+      "drawdownFrom5yHigh": 28.29,
+      "drawdown52w": 28.29
     },
     "SPY": {
-      "price": 728.32,
-      "cagr5y": 11.38,
+      "price": 728.08,
+      "cagr5y": 10.54,
       "maxDrawdown5y": 23.93,
-      "volatility5y": 16.92,
+      "volatility5y": 16.85,
       "dataYears": 5.0,
       "high5y": 778.57,
       "high52w": 778.57,
-      "drawdownFrom5yHigh": 6.45,
-      "drawdown52w": 6.45
+      "drawdownFrom5yHigh": 6.48,
+      "drawdown52w": 6.48
     },
     "QQQ": {
-      "price": 650.99,
-      "cagr5y": 11.8,
+      "price": 654.41,
+      "cagr5y": 11.07,
       "maxDrawdown5y": 34.14,
-      "volatility5y": 22.43,
+      "volatility5y": 22.37,
       "dataYears": 5.0,
       "high5y": 751.27,
       "high52w": 751.27,
-      "drawdownFrom5yHigh": 13.35,
-      "drawdown52w": 13.35
+      "drawdownFrom5yHigh": 12.89,
+      "drawdown52w": 12.89
     },
     "BTC": {
-      "price": 60397.0,
-      "cagr5y": 4.08,
+      "price": 47196.89,
+      "cagr5y": -1.18,
       "maxDrawdown5y": 67.94,
-      "volatility5y": 49.03,
+      "volatility5y": 50.82,
       "dataYears": 5.0,
       "high5y": 123513.48,
       "high52w": 93634.43,
-      "drawdownFrom5yHigh": 51.1,
-      "drawdown52w": 35.5
+      "drawdownFrom5yHigh": 61.79,
+      "drawdown52w": 49.59
     },
     "ETH": {
-      "price": 1674.4,
-      "cagr5y": -16.68,
-      "maxDrawdown5y": 74.42,
-      "volatility5y": 66.68,
+      "price": 1466.2,
+      "cagr5y": -18.6,
+      "maxDrawdown5y": 74.03,
+      "volatility5y": 67.41,
       "dataYears": 5.0,
       "high5y": 4779.65,
       "high52w": 3281.16,
-      "drawdownFrom5yHigh": 64.97,
-      "drawdown52w": 48.97
+      "drawdownFrom5yHigh": 69.32,
+      "drawdown52w": 55.31
     },
     "BMRI": {
-      "price": 4020.0,
-      "cagr5y": 10.03,
+      "price": 4000.0,
+      "cagr5y": 9.77,
       "maxDrawdown5y": 42.36,
       "volatility5y": 30.22,
       "dataYears": 5.0,
       "high5y": 5881.24,
       "high52w": 4771.84,
-      "drawdownFrom5yHigh": 31.65,
-      "drawdown52w": 15.76
+      "drawdownFrom5yHigh": 31.99,
+      "drawdown52w": 16.17
     },
     "BBRI": {
       "price": 3100.0,
-      "cagr5y": 0.88,
+      "cagr5y": 1.08,
       "maxDrawdown5y": 47.95,
-      "volatility5y": 27.64,
+      "volatility5y": 27.63,
       "dataYears": 5.0,
       "high5y": 5071.86,
       "high52w": 3672.44,
@@ -104,224 +104,224 @@
       "drawdown52w": 15.59
     },
     "BBNI": {
-      "price": 3610.0,
-      "cagr5y": 7.16,
+      "price": 3640.0,
+      "cagr5y": 7.18,
       "maxDrawdown5y": 40.41,
       "volatility5y": 30.78,
       "dataYears": 5.0,
       "high5y": 4983.97,
       "high52w": 4233.87,
-      "drawdownFrom5yHigh": 27.57,
-      "drawdown52w": 14.74
+      "drawdownFrom5yHigh": 26.97,
+      "drawdown52w": 14.03
     },
     "NISP": {
-      "price": 1170.0,
-      "cagr5y": 17.83,
+      "price": 1210.0,
+      "cagr5y": 18.8,
       "maxDrawdown5y": 24.79,
-      "volatility5y": 21.47,
+      "volatility5y": 21.5,
       "dataYears": 5.0,
       "high5y": 1489.23,
       "high52w": 1489.23,
-      "drawdownFrom5yHigh": 21.44,
-      "drawdown52w": 21.44
+      "drawdownFrom5yHigh": 18.75,
+      "drawdown52w": 18.75
     },
     "AADI": {
-      "price": 10575.0,
-      "cagr5y": 19.84,
+      "price": 9950.0,
+      "cagr5y": 17.33,
       "maxDrawdown5y": 46.96,
-      "volatility5y": 47.71,
+      "volatility5y": 47.7,
       "dataYears": 2.0,
       "high5y": 12225.0,
       "high52w": 12225.0,
-      "drawdownFrom5yHigh": 13.5,
-      "drawdown52w": 13.5
+      "drawdownFrom5yHigh": 18.61,
+      "drawdown52w": 18.61
     },
     "ADRO": {
-      "price": 2430.0,
-      "cagr5y": 33.45,
+      "price": 2600.0,
+      "cagr5y": 33.75,
       "maxDrawdown5y": 41.56,
-      "volatility5y": 37.28,
+      "volatility5y": 37.31,
       "dataYears": 5.0,
       "high5y": 2720.0,
       "high52w": 2720.0,
-      "drawdownFrom5yHigh": 10.66,
-      "drawdown52w": 10.66
+      "drawdownFrom5yHigh": 4.41,
+      "drawdown52w": 4.41
     },
     "PTBA": {
-      "price": 3000.0,
-      "cagr5y": 20.22,
+      "price": 3160.0,
+      "cagr5y": 21.2,
       "maxDrawdown5y": 32.57,
-      "volatility5y": 32.19,
+      "volatility5y": 32.26,
       "dataYears": 5.0,
       "high5y": 3300.0,
       "high52w": 3300.0,
-      "drawdownFrom5yHigh": 9.09,
-      "drawdown52w": 9.09
+      "drawdownFrom5yHigh": 4.24,
+      "drawdown52w": 4.24
     },
     "ITMG": {
-      "price": 24900.0,
-      "cagr5y": 19.77,
+      "price": 24950.0,
+      "cagr5y": 21.49,
       "maxDrawdown5y": 36.91,
-      "volatility5y": 29.27,
+      "volatility5y": 29.1,
       "dataYears": 5.0,
       "high5y": 27701.45,
       "high52w": 27701.45,
-      "drawdownFrom5yHigh": 10.11,
-      "drawdown52w": 10.11
+      "drawdownFrom5yHigh": 9.93,
+      "drawdown52w": 9.93
     },
     "BREN": {
-      "price": 2170.0,
-      "cagr5y": -2.56,
+      "price": 2880.0,
+      "cagr5y": 6.61,
       "maxDrawdown5y": 84.73,
-      "volatility5y": 92.28,
-      "dataYears": 3.1,
+      "volatility5y": 93.75,
+      "dataYears": 3.2,
       "high5y": 11754.87,
       "high52w": 9687.78,
-      "drawdownFrom5yHigh": 81.54,
-      "drawdown52w": 77.6
+      "drawdownFrom5yHigh": 75.5,
+      "drawdown52w": 70.27
     },
     "AMMN": {
-      "price": 3370.0,
-      "cagr5y": 21.13,
+      "price": 3630.0,
+      "cagr5y": 23.65,
       "maxDrawdown5y": 76.03,
-      "volatility5y": 58.47,
+      "volatility5y": 58.43,
       "dataYears": 3.4,
       "high5y": 12100.0,
       "high52w": 8150.0,
-      "drawdownFrom5yHigh": 72.15,
-      "drawdown52w": 58.65
+      "drawdownFrom5yHigh": 70.0,
+      "drawdown52w": 55.46
     },
     "TLKM": {
-      "price": 2040.0,
-      "cagr5y": -7.66,
+      "price": 2120.0,
+      "cagr5y": -7.31,
       "maxDrawdown5y": 47.29,
-      "volatility5y": 30.53,
+      "volatility5y": 30.57,
       "dataYears": 5.0,
       "high5y": 3604.33,
       "high52w": 3485.77,
-      "drawdownFrom5yHigh": 43.4,
-      "drawdown52w": 41.48
+      "drawdownFrom5yHigh": 41.18,
+      "drawdown52w": 39.18
     },
     "SCHD": {
-      "price": 35.67,
-      "cagr5y": 10.69,
+      "price": 35.71,
+      "cagr5y": 10.13,
       "maxDrawdown5y": 16.61,
-      "volatility5y": 14.82,
+      "volatility5y": 14.78,
       "dataYears": 5.0,
       "high5y": 36.12,
       "high52w": 36.12,
-      "drawdownFrom5yHigh": 1.25,
-      "drawdown52w": 1.25
+      "drawdownFrom5yHigh": 1.14,
+      "drawdown52w": 1.14
     },
     "SMH": {
-      "price": 440.06,
-      "cagr5y": 24.57,
+      "price": 440.79,
+      "cagr5y": 24.09,
       "maxDrawdown5y": 43.93,
       "volatility5y": 35.37,
       "dataYears": 5.0,
       "high5y": 659.88,
       "high52w": 659.88,
-      "drawdownFrom5yHigh": 33.31,
-      "drawdown52w": 33.31
+      "drawdownFrom5yHigh": 33.2,
+      "drawdown52w": 33.2
     },
     "NVDA": {
-      "price": 150.49,
-      "cagr5y": 37.38,
-      "maxDrawdown5y": 63.4,
-      "volatility5y": 49.66,
+      "price": 138.81,
+      "cagr5y": 35.67,
+      "maxDrawdown5y": 62.8,
+      "volatility5y": 49.8,
       "dataYears": 5.0,
-      "high5y": 233.95,
-      "high52w": 233.95,
-      "drawdownFrom5yHigh": 35.67,
-      "drawdown52w": 35.67
+      "high5y": 233.58,
+      "high52w": 233.58,
+      "drawdownFrom5yHigh": 40.57,
+      "drawdown52w": 40.57
     },
     "SOL": {
-      "price": 71.98,
-      "cagr5y": -18.04,
+      "price": 61.36,
+      "cagr5y": -18.63,
       "maxDrawdown5y": 94.96,
-      "volatility5y": 98.58,
+      "volatility5y": 98.95,
       "dataYears": 5.0,
       "high5y": 252.92,
       "high52w": 139.49,
-      "drawdownFrom5yHigh": 71.54,
-      "drawdown52w": 48.4
+      "drawdownFrom5yHigh": 75.74,
+      "drawdown52w": 56.01
     },
     "PANI": {
-      "price": 3430.0,
-      "cagr5y": 104.3,
-      "maxDrawdown5y": 81.51,
-      "volatility5y": 106.1,
+      "price": 3180.0,
+      "cagr5y": 108.94,
+      "maxDrawdown5y": 82.86,
+      "volatility5y": 105.83,
       "dataYears": 5.0,
       "high5y": 18554.66,
       "high52w": 13690.0,
-      "drawdownFrom5yHigh": 81.51,
-      "drawdown52w": 74.95
+      "drawdownFrom5yHigh": 82.86,
+      "drawdown52w": 76.77
     },
     "ASII": {
-      "price": 5750.0,
-      "cagr5y": 8.33,
+      "price": 5700.0,
+      "cagr5y": 7.5,
       "maxDrawdown5y": 36.27,
-      "volatility5y": 26.45,
+      "volatility5y": 26.42,
       "dataYears": 5.0,
       "high5y": 6574.4,
       "high52w": 6574.4,
-      "drawdownFrom5yHigh": 12.54,
-      "drawdown52w": 12.54
+      "drawdownFrom5yHigh": 13.3,
+      "drawdown52w": 13.3
     },
     "ICBP": {
-      "price": 7100.0,
-      "cagr5y": -1.58,
+      "price": 7225.0,
+      "cagr5y": -1.57,
       "maxDrawdown5y": 54.45,
       "volatility5y": 26.28,
       "dataYears": 5.0,
       "high5y": 12020.53,
       "high52w": 8102.6,
-      "drawdownFrom5yHigh": 40.93,
-      "drawdown52w": 12.37
+      "drawdownFrom5yHigh": 39.89,
+      "drawdown52w": 10.83
     },
     "ANTM": {
-      "price": 2720.0,
-      "cagr5y": 8.43,
+      "price": 2770.0,
+      "cagr5y": 9.01,
       "maxDrawdown5y": 50.46,
       "volatility5y": 41.73,
       "dataYears": 5.0,
       "high5y": 4053.43,
       "high52w": 4053.43,
-      "drawdownFrom5yHigh": 32.9,
-      "drawdown52w": 32.9
+      "drawdownFrom5yHigh": 31.66,
+      "drawdown52w": 31.66
     },
     "UNTR": {
-      "price": 23800.0,
-      "cagr5y": 12.4,
+      "price": 24575.0,
+      "cagr5y": 12.83,
       "maxDrawdown5y": 30.9,
-      "volatility5y": 31.99,
+      "volatility5y": 32.01,
       "dataYears": 5.0,
       "high5y": 30191.27,
       "high52w": 30191.27,
-      "drawdownFrom5yHigh": 21.17,
-      "drawdown52w": 21.17
+      "drawdownFrom5yHigh": 18.6,
+      "drawdown52w": 18.6
     },
     "BRIS": {
-      "price": 1195.0,
-      "cagr5y": -7.17,
+      "price": 1130.0,
+      "cagr5y": -8.48,
       "maxDrawdown5y": 66.73,
-      "volatility5y": 37.14,
+      "volatility5y": 37.22,
       "dataYears": 5.0,
       "high5y": 3020.99,
       "high52w": 2337.33,
-      "drawdownFrom5yHigh": 60.44,
-      "drawdown52w": 48.87
+      "drawdownFrom5yHigh": 62.6,
+      "drawdown52w": 51.65
     },
     "VOO": {
-      "price": 669.79,
-      "cagr5y": 11.46,
+      "price": 669.37,
+      "cagr5y": 10.61,
       "maxDrawdown5y": 23.9,
-      "volatility5y": 16.84,
+      "volatility5y": 16.77,
       "dataYears": 5.0,
       "high5y": 715.59,
       "high52w": 715.59,
-      "drawdownFrom5yHigh": 6.4,
-      "drawdown52w": 6.4
+      "drawdownFrom5yHigh": 6.46,
+      "drawdown52w": 6.46
     }
   }
 }
